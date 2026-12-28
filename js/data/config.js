@@ -63,7 +63,7 @@ BRGY.cfg = {
   animalEvery: 1.5,   // days between animal arrivals (random ±30%)
   alaga: { kid: 0.22, adult: 0.07, reach: 18, time: 5, fun: 0.15, bring: 0.25 },   // petting / playing with sanctuary animals, ASSUMED
   store: { start: { bigas: 10, delata: 6, noodle: 8, soda: 10, candy: 30 }, target: { bigas: 20, delata: 10, noodle: 12, soda: 12, candy: 40 },
-    bigasLow: 2, reserve: 90, bigasBuy: 3, shopCool: 4, gulayKeep: 2, gulayPrice: 10, bigasKeep: 3, bigasPrice: 30, truckBigas: 48, everyDays: 2, hour: 9, wait: 3, stayH: 2, walk: 1.6, fade: 1.2 },   // E3, ASSUMED
+    bigasLow: 2, reserve: 90, bigasBuy: 3, shopCool: 4, gulayKeep: 2, gulayPrice: 10, fruitPrice: 3, bigasKeep: 3, bigasPrice: 30, truckBigas: 48, everyDays: 2, hour: 9, wait: 3, stayH: 2, walk: 1.6, fade: 1.2 },   // E3, ASSUMED
   kap: { taxes: [0, 5, 10, 20], taxMood: -0.003, wages: [0, 1, 2], reliefKilos: 2, reliefMood: 0.06, cutMood: -0.05, ira: 300 },   // L4: ira = ₱/day allotment into the fund   // E4 kapitan tools, ASSUMED (taxMood per % of tax)
   money: { wage: { chop: 5, build: 6, repair: 5, terra: 6, farm: 6, rice: 6, sunog: 5, bury: 5, pulot: 3 }, oddJob: 8, gastos: 4, gastosFrom: 4, kaposMood: -0.04 },   // L4: gastos = ₱ per person per day (load, kuryente, school), leaves the barangay   // E3 barangay wages + paid bayanihan, ASSUMED
   drive: { speed: 3.2, look: 3, turnHold: 4, half: 2.4, dustEvery: 0.12, dustLife: 1.1, maxWalk: 30 },   // trucks on the road / baked trail (js/sim/drive.js)

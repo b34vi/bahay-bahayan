@@ -671,10 +671,12 @@
     if (S.tool !== 'select' && S.toolTag && S.tx >= 0) {     // cost / shortage tag beside the cursor (QA: was far away, bottom right)
       ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var tt = S.toolTag, tx = ((S.hx + 0.6) * TS - cam.x) * zoom + 14, tyy = ((S.hy) * TS - cam.y) * zoom - 30;
-      ctx.font = '12px ' + (cfg.paint.sans || 'sans-serif'); var tw = ctx.measureText(tt).width + 16;
-      tx = Math.min(tx, vw - tw - 8); tyy = Math.max(8, tyy);
-      ctx.fillStyle = SHORT ? 'rgba(200,110,20,0.95)' : /blocked|can't/i.test(tt) ? 'rgba(190,50,40,0.95)' : 'rgba(40,32,24,0.85)';
-      ctx.fillRect(tx, tyy, tw, 22); ctx.fillStyle = '#fff'; ctx.fillText(tt, tx + 8, tyy + 15); ctx.restore();
+      ctx.font = '600 12px ' + (cfg.paint.sans || 'sans-serif'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      var tw = Math.ceil(ctx.measureText(tt).width) + 18, bad = /blocked|can't/i.test(tt);
+      tx = Math.round(Math.max(8, Math.min(tx, vw - tw - 8))); tyy = Math.round(Math.max(8, tyy));
+      ctx.fillStyle = '#5a3f24'; ctx.fillRect(tx - 2, tyy - 2, tw + 4, 26);                        // same look as the game's cream panels
+      ctx.fillStyle = SHORT ? '#f6c46a' : bad ? '#f0a092' : '#f6ecd2'; ctx.fillRect(tx, tyy, tw, 22);
+      ctx.fillStyle = '#3a2a18'; ctx.fillText(tt, tx + 9, tyy + 11.5); ctx.restore();
     }
     // names: constant on-screen size at any zoom
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -163,6 +163,7 @@
     var out = [], G = B.goods.bigas;
     H().list.forEach(function (q, n) {
       var m = B.Cook.members(n + 1), s = [], x;
+      if (cfg.oneFund) { x = 0; if (buy) { while ((q.pantry.bigas || 0) < m * C.bigasLow && W.budget >= C.truckBigas + C.reserve) { W.budget -= C.truckBigas; q.pantry.bigas = (q.pantry.bigas || 0) + 1; x++; } } if (x) out.push(q.name + ': bought ' + x + ' bigas -₱' + x * C.truckBigas); return; }   // pooled fund: selling is manual (S.sellOpen)
       x = (q.pantry.gulay || 0) - m * C.gulayKeep; if (x > 0) { q.pantry.gulay -= x; q.money += x * C.gulayPrice; q.inc = (q.inc || 0) + x * C.gulayPrice; s.push(x + ' gulay ₱' + x * C.gulayPrice); }
       x = Math.floor((q.pantry.bigas || 0) - m * C.bigasKeep); if (x > 0) { q.pantry.bigas -= x; q.money += x * C.bigasPrice; q.inc = (q.inc || 0) + x * C.bigasPrice; s.push(x + ' bigas ₱' + x * C.bigasPrice); }
       if (buy) { var b = 0; while ((q.pantry.bigas || 0) < m * C.bigasLow && q.money >= C.truckBigas) { q.money -= C.truckBigas; q.pantry.bigas = (q.pantry.bigas || 0) + 1; b++; } if (b) s.push('bought ' + b + ' bigas -₱' + b * C.truckBigas); }
@@ -172,11 +173,22 @@
     return out.length ? ' ' + out.join('. ') + '.' : '';
   }
   S.trade = trade;
+  // pooled fund: the player chooses what to sell while the supplier truck is here
+  S.SELL = [['gulay', 'Gulay', 'gulayPrice'], ['bigas', 'Bigas', 'bigasPrice'], ['food', 'Fruit', 'fruitPrice']];
+  S.have = function (k) { return (W.stock[k] || 0) + H().list.reduce(function (a, q) { return a + Math.floor(q.pantry[k] || 0); }, 0); };
+  S.sell = function (k, n) {
+    var row = S.SELL.filter(function (r) { return r[0] === k; })[0], left = n, t;
+    if (!row || !S.on || n <= 0) return 0;
+    t = Math.min(left, W.stock[k] || 0); W.stock[k] = (W.stock[k] || 0) - t; left -= t;
+    H().list.forEach(function (q) { t = Math.min(left, Math.floor(q.pantry[k] || 0)); q.pantry[k] = (q.pantry[k] || 0) - t; left -= t; if (t) q.sold = 1; });
+    n -= left; W.budget += n * C[row[2]]; day(); S.today.sold = (S.today.sold || 0) + n * C[row[2]];
+    return n;
+  };
   function walk(c, dt) {
     if (c.wait > 0) { c.wait -= dt; c.ph = 2; return; }
     c.ph = 1;
     if (!B.Truck.step(c, dt, C.walk)) return;
-    if (c.leg === 0) { var o = c.store && W.byId[c.store]; if (o) restock(o); else { var t = trade(true); if (B.notify) B.notify('Bagsakan with the supplier truck.' + (t || ' Nothing to sell, nobody could buy.'), { x: c.x, y: c.y }, t ? 'good' : 'info', 9); } c.box = 0; c.wait = C.stayH / 24 * cfg.daySec; c.leg = 1; B.Truck.route(c, c.hx, c.hy); return; }
+    if (c.leg === 0) { var o = c.store && W.byId[c.store]; if (o) restock(o); else { var t = trade(true); if (B.notify) { if (cfg.oneFund) { var at = function () { if (B.sellWin) B.sellWin(); return null; }; at.label = 'Sell ›'; B.notify('Supplier truck is here for ' + C.stayH + ' hours. Sell gulay, bigas or fruit for the fund.' + (t || ''), at, 'good', C.stayH / 24 * cfg.daySec, false, true); } else B.notify('Bagsakan with the supplier truck.' + (t || ' Nothing to sell, nobody could buy.'), { x: c.x, y: c.y }, t ? 'good' : 'info', 9); } } c.box = 0; c.wait = C.stayH / 24 * cfg.daySec; c.leg = 1; B.Truck.route(c, c.hx, c.hy); return; }
     return 'done';
   }
   S.tickTruck = function (dt) {

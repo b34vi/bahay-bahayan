@@ -484,6 +484,25 @@
   function clampT(v, m) { return Math.max(0, Math.min(m - 1, v)); }
 
   // a click/tap on a blueprint offers to cancel the whole batch it was laid out with
+  // manual selling to the supplier truck (pooled fund)
+  B.sellWin = function () {
+    var St = B.Store, C = cfg.store, q = {}, bg = document.createElement('div'); bg.id = 'dlg';
+    function draw() {
+      if (!St.on) { bg.remove(); toast('The supplier truck has left.'); return; }
+      bg.innerHTML = '<div class="box px dbox"><b>Sell to the supplier truck</b><p>Money goes to the barangay fund.</p>' + St.SELL.map(function (r) {
+        var h = St.have(r[0]), n = Math.min(q[r[0]] || 0, h); q[r[0]] = n;
+        return '<div class="srow"><span>' + r[1] + ' <small>' + h + ' · ₱' + C[r[2]] + ' each</small></span><button class="tb" data-k="' + r[0] + '" data-d="-1">−</button><b>' + n + '</b><button class="tb" data-k="' + r[0] + '" data-d="1">+</button><button class="tb" data-k="' + r[0] + '" data-d="all">All</button></div>';
+      }).join('') + '<p>Total ₱' + St.SELL.reduce(function (a, r) { return a + (q[r[0]] || 0) * C[r[2]]; }, 0) + '</p><div class="dbtn"><button class="tb dno">Close</button><button class="tb dok">Sell</button></div></div>';
+    }
+    bg.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.k) { var k = b.dataset.k, h = St.have(k); q[k] = b.dataset.d === 'all' ? h : Math.max(0, Math.min(h, (q[k] || 0) + (+b.dataset.d))); draw(); return; }
+      if (b.classList.contains('dok')) { var got = 0; St.SELL.forEach(function (r) { got += St.sell(r[0], q[r[0]] || 0) * C[r[2]]; }); if (got) { toast('Sold for ₱' + got + ' to the fund'); B.Sound.ui('sfx-notify-gong'); } }
+      bg.remove();
+    };
+    bg.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') bg.remove(); };
+    draw(); document.body.appendChild(bg);
+  };
   function planPrompt() {
     if (S.tx < 0) return;
     var i0 = S.ty * COLS + S.tx;
@@ -495,15 +514,18 @@
       var seen = {}, q = [i0], patch = [], j, x, y; seen[i0] = 1;
       while (q.length && patch.length < 2000) { j = q.pop(); patch.push(j); x = j % COLS; y = (j / COLS) | 0;
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var nx = x + dd[0], ny = y + dd[1], nj = ny * COLS + nx; if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !seen[nj] && get(nj) === val) { seen[nj] = 1; q.push(nj); } }); }
-      var fo = function () { patch.forEach(function (k) { var px = k % COLS, py = (k / COLS) | 0; if (kind === 'd') W.desig[k] = 0; else if (kind === 't') B.Terra.cancelRect(px, py, px, py); else B.Farm.cancelRect(px, py, px, py); }); toast('Order cancelled (' + patch.length + ' tiles)'); return null; };
-      fo.label = 'Cancel order';
-      B.notify('Marked order here (' + patch.length + ' tile' + (patch.length > 1 ? 's' : '') + ').', fo, 'info', 6);
+      var one = function (k) { var px = k % COLS, py = (k / COLS) | 0; if (kind === 'd') W.desig[k] = 0; else if (kind === 't') B.Terra.cancelRect(px, py, px, py); else B.Farm.cancelRect(px, py, px, py); };
+      B.dlg({ title: 'Marked order', text: patch.length + ' tile' + (patch.length > 1 ? 's' : '') + ' marked here.', cancel: 'Keep', alt: 'Cancel this tile', ok: patch.length > 1 ? 'Cancel all ' + patch.length : 'Cancel order' }).then(function (r) {
+        if (r === 'alt') { one(i0); toast('Order cancelled on 1 tile'); } else if (r) { patch.forEach(one); toast('Order cancelled (' + patch.length + ' tiles)'); }
+      });
       return;
     }
     var n = W.planGroup(i0).length;
-    var fn = function () { if (!W.bp[i0]) return null; var c = W.cancelGroup(i0); toast('Plan cancelled (' + c + ' tiles), refunded'); return null; };
-    fn.label = 'Cancel plan';
-    B.notify('Planned build here (' + n + ' tile' + (n > 1 ? 's' : '') + ', laid out together).', fn, 'info', 6);
+    B.dlg({ title: 'Planned build', text: n + ' tile' + (n > 1 ? 's' : '') + ' laid out together.', cancel: 'Keep', alt: 'Cancel this tile', ok: n > 1 ? 'Cancel all ' + n : 'Cancel plan' }).then(function (r) {   // QA: per tile or whole plan
+      if (!W.bp[i0] || !r) return;
+      if (r === 'alt') { W.cancelPlan(i0); W.dirty = true; toast('1 tile cancelled, refunded'); }
+      else toast('Plan cancelled (' + W.cancelGroup(i0) + ' tiles), refunded');
+    });
   }
   function cancel() {
     S.drag = null;

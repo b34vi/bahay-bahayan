@@ -28,7 +28,7 @@
     { id: 'bahay', t: 'Build a house', h: 'Build › Structure › Room: drag walls 3x3 or bigger, add a door. Kubo walls use bamboo.', ok: function () { return W.rooms.some(function (r) { return r.indoor; }); } },
     { id: 'kama', t: 'Beds for everyone', h: 'Build › Home › Papag inside the house. Sleeping on the floor hurts rest.', ok: function () { return count('bed') >= B.Villagers.list.length; } },
     { id: 'palay', t: 'Plant palay', h: 'Build › Earthworks › Palayan touching a river or kanal, then Orders › Tanim › Palay. Ripe in 4 days.', ok: function () { return plots(1, true); } },
-    { id: 'benta', t: 'Sell spare food to the truck', h: 'When the supplier truck comes, spare gulay and bigas sell by themselves. The money goes into the fund.', ok: function () { return B.House.list.some(function (q) { return q.sold; }); } },
+    { id: 'benta', t: 'Sell spare food to the truck', h: 'When the supplier truck comes, tap Sell on its notice and pick what to sell. The money goes into the fund.', ok: function () { return B.House.list.some(function (q) { return q.sold; }); } },
     { id: 'rice', t: 'Build the rice stations', h: 'Build › Farm: hampasan, bilaran, lusong. Palay becomes bigas; spare bigas sells to the truck.', ok: function () { return has('hampasan') && has('bilaran') && has('lusong'); } }
   ];
 

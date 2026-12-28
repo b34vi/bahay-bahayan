@@ -85,11 +85,12 @@
       var bg = document.createElement('div'); bg.id = 'dlg';
       bg.innerHTML = '<div class="box px dbox"><b>' + esc(o.title || '') + '</b>' + (o.text ? '<p>' + esc(o.text) + '</p>' : '') +
         (o.value != null ? '<input class="dinp" maxlength="' + (o.max || 60) + '" value="' + esc(o.value) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' : '') +
-        '<div class="dbtn">' + (o.cancel === false ? '' : '<button class="tb dno">' + esc(o.cancel || 'Cancel') + '</button>') + '<button class="tb dok">' + esc(o.ok || 'OK') + '</button></div></div>';
+        '<div class="dbtn">' + (o.cancel === false ? '' : '<button class="tb dno">' + esc(o.cancel || 'Cancel') + '</button>') + (o.alt ? '<button class="tb dalt">' + esc(o.alt) + '</button>' : '') + '<button class="tb dok">' + esc(o.ok || 'OK') + '</button></div></div>';
       document.body.appendChild(bg);
       var inp = bg.querySelector('.dinp');
       function done(v) { bg.remove(); res(v); }
       bg.querySelector('.dok').onclick = function () { done(inp ? inp.value.trim() || null : true); };
+      var al = bg.querySelector('.dalt'); if (al) al.onclick = function () { done('alt'); };
       var no = bg.querySelector('.dno'); if (no) no.onclick = function () { done(null); };
       bg.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') bg.querySelector('.dok').click(); if (e.key === 'Escape') done(null); };
       setTimeout(function () { (inp || bg.querySelector('.dok')).focus(); if (inp && o.select) inp.select(); }, 30);
