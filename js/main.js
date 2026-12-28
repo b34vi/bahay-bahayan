@@ -6,7 +6,7 @@
   function toggleMenu() { elMenu.style.display = elMenu.style.display === 'block' ? 'none' : 'block'; }
   document.getElementById('menubtn').onclick = toggleMenu;
   var TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
-  if (TOUCH) document.body.classList.add('touch');
+  if (TOUCH) { document.body.classList.add('touch'); cfg.zoomMax = Math.min(cfg.zoomMax, cfg.zoomMaxTouch); }
   var bar = document.getElementById('bar'), spd = document.getElementById('speed');
   var vw = 0, vh = 0, dpr = 1;
   var S = {
@@ -563,7 +563,7 @@
     var r = e.target.closest('[data-at]'); if (!r) return; var p = r.getAttribute('data-at').split(',');
     jump({ x: +p[0], y: +p[1], v: p[2] === 'v' ? +p[3] : 0, a: p[2] === 'a' ? +p[3] : 0 });
   });
-  document.addEventListener('pointerdown', function (e) { if (HG && !e.target.closest('#res') && !e.target.closest('#hpop')) { HG = ''; lastRes = ''; elHP.style.display = 'none'; } });   // click anywhere else closes it
+  document.addEventListener('pointerdown', function (e) { if (HG && !e.target.closest('#res') && !e.target.closest('#hpop')) { HG = ''; lastRes = ''; elHP.style.display = 'none'; document.body.classList.remove('hp'); } });   // click anywhere else closes it
   // popover icons as cached data URLs (the list rebuilds every half second)
   var IC = {}, YIc = new Image(); YIc.src = 'art/yard.png';
   function url(key, make) { if (IC[key]) return IC[key]; var c = make(); if (!c) return ''; try { var u = c.toDataURL(); if (u.length > 200) IC[key] = u; return u; } catch (e) { return ''; } }
@@ -575,9 +575,9 @@
   // "Saan galing?" guide rows: where a resource comes from and where it goes (teach the economy in place)
   function GUIDE(t, rows) { return '<h4>' + t + '</h4>' + rows.map(function (r) { return '<div class="gd"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join(''); }
   function moneyGuide() {
-    var td = B.Store.today && B.Store.today.day === W.day ? B.Store.today : { wages: 0, tax: 0 }, M = cfg.money, K = cfg.kap;
+    var WG = Object.keys(cfg.money.wage).map(function (k) { return cfg.money.wage[k]; }), td = B.Store.today && B.Store.today.day === W.day ? B.Store.today : { wages: 0, tax: 0 }, M = cfg.money, K = cfg.kap;
     return GUIDE('Barangay fund: saan galing?', [['+ Allotment', '₱' + K.ira + ' every morning'], ['+ Tax', 'set in Barangay › Tax (today ₱' + (td.tax || 0) + ')'], ['− Building', 'every Build order costs ₱'], ['+ Demolish', 'part of the cost comes back'], ['− Wages', 'paid per job done (today ₱' + Math.round(td.wages || 0) + ')'], ['− Seeds', 'bought from the naglalako']]) +
-      GUIDE('Family money: saan galing?', [['+ Wages', '₱' + M.wage.chop + '–' + M.wage.build + ' per job (gather, build, farm)'], ['+ Selling', 'spare gulay + bigas sell to the truck'], ['− Gastos', '₱' + M.gastos + '/person/day from day ' + M.gastosFrom], ['− Sari-sari', 'bigas, delata, noodles'], ['Tip', 'more jobs = more wages. Farm early so there is food to sell.']]);
+      GUIDE('Family money: saan galing?', [['+ Wages', '₱' + Math.min.apply(null, WG) + '–' + Math.max.apply(null, WG) + ' per job (gather, build, farm)'], ['+ Selling', 'spare gulay + bigas sell to the truck'], ['− Gastos', '₱' + M.gastos + '/person/day from day ' + M.gastosFrom], ['− Sari-sari', 'bigas, delata, noodles'], ['Tip', 'more jobs = more wages. Farm early so there is food to sell.']]);
   }
   function hpop() {
     if (!HG || HG === 'money' || HG === 'morale') { elHP.style.display = HG === 'money' || HG === 'morale' ? 'block' : 'none'; }
@@ -601,7 +601,7 @@
       (B.House.list.length ? '<h4>Family money</h4>' + B.House.list.map(function (q) { return row(q.name, '₱' + Math.floor(q.money)); }).join('') : '') +
       '<h4>Supplier truck</h4>' + row('Next visit', B.Store.on ? 'here now' : 'day ' + (B.Store.next + 1)) + moneyGuide();
     else if (HG === 'morale') h = '<h4>Morale</h4>' + V.slice().sort(function (a, b) { return a.mood - b.mood; }).map(function (v) { return row(faceI(v) + v.name, Math.round(v.mood * 100) + '%', v.x + ',' + v.y + ',v,' + v.id); }).join('');
-    elHP.innerHTML = h; elHP.style.display = HG ? 'block' : 'none';
+    elHP.innerHTML = h; elHP.style.display = HG ? 'block' : 'none'; document.body.classList.toggle('hp', !!HG);
     var c = elRes.querySelector('.chip[data-g="' + HG + '"]');
     if (c) { var rc = c.getBoundingClientRect(); elHP.style.left = Math.max(8, Math.min(innerWidth - 268, rc.left + rc.width / 2 - 130)) + 'px'; elHP.style.top = (rc.bottom + 8) + 'px'; }
   }

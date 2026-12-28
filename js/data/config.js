@@ -34,7 +34,7 @@ BRGY.cfg = {
   maxFrameDt: 0.25,
   panSpeed: 700,
   panAccel: 10,
-  zoomMax: 3,
+  zoomMax: 3, zoomMaxTouch: 2,
   zoomMin: 0.4,   // the 128x96 map is too much to draw whole; 0.4 still shows more than the old map did
   zoomFloor: { lowFps: 50, goodFps: 58, slowSec: 1.5, smoothSec: 6, step: 0.05, max: 0.75 }, // adaptive zoom-out limit (main.js zoomFloor)
   swayMinZoom: 0.8,
