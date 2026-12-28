@@ -11,6 +11,7 @@ BRGY.cfg = {
   eatGround: 0.06,      // hunger filled per game second when eating with no kalan/table (L1 start)
   playtest: false,     // dev toggle (menu, localStorage brgy.playtest): 4 furnished households. Off = the real start below
   // L1 REAL START (Bea, Dec 28): one family of 4-5 (couple + lola + 1-2 kids), no house, after the storm. ASSUMED numbers.
+  oneFund: true,   // Sandbox: families share the barangay fund (no wages, tax, gastos). Off for Barangay mode later.
   start: { budget: 3000, money: 50, pantry: { bigas: 3, gulay: 2, food: 20 }, stock: { wood: 20, stone: 4, bamboo: 12, food: 0 } },
   refund: 0.5,
   daySec: 720,   // 12 min a day at 1x, 3 min at 4x

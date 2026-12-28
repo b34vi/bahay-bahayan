@@ -4,6 +4,15 @@
   var cfg = B.cfg, W = B.World, COLS = cfg.cols, N = COLS * cfg.rows;
   var H = { list: [], own: new Uint8Array(N) };
   H.reset = function () { H.list = []; H.own.fill(0); };
+  // Sandbox one fund (Bea, Dec 29): a family's purse IS the barangay fund. Old saves fold their purses into it once.
+  H.oneFund = function () {
+    if (!cfg.oneFund) return;
+    H.list.forEach(function (h) {
+      var d = Object.getOwnPropertyDescriptor(h, 'money');
+      if (d && !d.get) { if (h.money > 0) W.budget += h.money; delete h.money; }
+      if (!d || !d.get) Object.defineProperty(h, 'money', { get: function () { return W.budget; }, set: function (v) { W.budget = v; }, enumerable: false, configurable: true });
+    });
+  };
   H.byId = function (id) { return id ? H.list[id - 1] || null : null; };
   H.name = function (id) { var h = H.byId(id); return h ? h.name : 'Barangay'; };
   H.mayUse = function (i, v) { return !H.own[i] || H.own[i] === v.fam; };
@@ -56,7 +65,7 @@
     hh.forEach(function (m, k) {
       if (!m.length) return;
       var lot = lots[at[k]];
-      H.list.push({ name: m[0].name + "'s family", rect: lot.rect, money: cfg.house.money, pantry: Object.assign({}, cfg.house.pantry) });
+      H.list.push({ name: m[0].name + "'s family", rect: lot.rect, money: cfg.house.money, pantry: Object.assign({}, cfg.house.pantry) }); H.oneFund();
       var id = H.list.length;
       m.forEach(function (v) { v.fam = id; });
       lot.beds.slice(0, m.length).forEach(function (b) { W.addObject('bed', b[0], b[1], 0, true, 1); });
@@ -66,10 +75,10 @@
   // L1 real start: one household, no lot (everything they build is barangay ground for now), a little food + cash
   H.startOne = function (list) {
     H.reset();
-    H.list.push({ name: list[0].name + "'s family", rect: null, money: cfg.start.money, pantry: Object.assign({}, cfg.start.pantry) });
+    H.list.push({ name: list[0].name + "'s family", rect: null, money: cfg.start.money, pantry: Object.assign({}, cfg.start.pantry) }); H.oneFund();
     list.forEach(function (v) { v.fam = 1; });
   };
   H.save = function () { return H.list; };
-  H.load = function (d) { H.reset(); H.list = (d || []).slice(); mark(); };
+  H.load = function (d) { H.reset(); H.list = (d || []).slice(); mark(); H.oneFund(); };
   B.House = H;
 })(window.BRGY);

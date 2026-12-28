@@ -190,7 +190,7 @@
   }
   var acc = 0, hAcc = 0, saidDry = -1, saidRipe = -1;
   F.tick = function (dt) {
-    var hr = cfg.daySec / 24, i, step, ripe = 0, dryRice = 0, dead = 0, was, at = null;
+    var hr = cfg.daySec / 24, i, step, ripe = 0, dryRice = 0, dead = 0, was, at = null, ripeName = null;
     acc += dt; if (acc < 0.25) return; step = acc; acc = 0;
     hAcc += step; if (F.dirty || hAcc > hr * 0.5) { sources(); hAcc = 0; }
     flow(step, hr);
@@ -210,14 +210,14 @@
       if (F.wl[i] >= FC.wetMin) {
         F.dry[i] = Math.max(0, F.dry[i] - step / hr);
         was = F.g[i]; F.g[i] = Math.min(1, F.g[i] + step / (B.crops[CO[F.crop2[i]]].grow * cfg.daySec));
-        if (F.g[i] >= 1 && was < 1 && !B.House.own[i]) { ripe++; at = { x: i % COLS + 0.5, y: ((i / COLS) | 0) + 0.5 }; }
+        if (F.g[i] >= 1 && was < 1 && !B.House.own[i]) { ripe++; ripeName = B.crops[CO[F.crop2[i]]].name; at = { x: i % COLS + 0.5, y: ((i / COLS) | 0) + 0.5 }; }
         if ((was < 0.25) !== (F.g[i] < 0.25) || (was < 0.12) !== (F.g[i] < 0.12)) F.rev++;
       } else {
         F.dry[i] += step / hr; dryRice++; if (!at) at = { x: i % COLS + 0.5, y: ((i / COLS) | 0) + 0.5 };
         if (F.dry[i] > FC.dieDays * 24) { F.crop[i] = 3; F.dry[i] = 0; dead++; }
       }
     }
-    if (ripe && saidRipe !== W.day && B.notify) { saidRipe = W.day; B.notify(B.T('f_ripe'), at, 'good', undefined, false, true); }
+    if (ripe && saidRipe !== W.day && B.notify) { saidRipe = W.day; B.notify(B.T('f_ripe').replace(/palay|Palay/, ripeName || 'Palay'), at, 'good', undefined, false, true); }
     if (dryRice && saidDry !== W.day && B.notify) { saidDry = W.day; B.notify(B.T('f_dry'), at); }
     if (dead && B.notify) B.notify(B.T('f_dead'), at);
     F.refresh();

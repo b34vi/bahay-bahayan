@@ -681,6 +681,7 @@
   // "Saan galing?" guide rows: where a resource comes from and where it goes (teach the economy in place)
   function GUIDE(t, rows) { return '<h4>' + t + '</h4>' + rows.map(function (r) { return '<div class="gd"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join(''); }
   function moneyGuide() {
+    if (cfg.oneFund) return GUIDE('Barangay fund: saan galing?', [['+ Allotment', '₱' + cfg.kap.ira + ' every morning'], ['+ Selling', 'spare gulay + bigas sell to the supplier truck'], ['+ Demolish', 'part of the cost comes back'], ['− Building', 'every Build order costs ₱'], ['− Seeds + bigas', 'bought from the truck, naglalako or sari-sari']]);
     var WG = Object.keys(cfg.money.wage).map(function (k) { return cfg.money.wage[k]; }), td = B.Store.today && B.Store.today.day === W.day ? B.Store.today : { wages: 0, tax: 0 }, M = cfg.money, K = cfg.kap;
     return GUIDE('Barangay fund: saan galing?', [['+ Allotment', '₱' + K.ira + ' every morning'], ['+ Tax', 'set in Barangay › Tax (today ₱' + (td.tax || 0) + ')'], ['− Building', 'every Build order costs ₱'], ['+ Demolish', 'part of the cost comes back'], ['− Wages', 'paid per job done (today ₱' + Math.round(td.wages || 0) + ')'], ['− Seeds', 'bought from the naglalako']]) +
       GUIDE('Family money: saan galing?', [['+ Wages', '₱' + Math.min.apply(null, WG) + '–' + Math.max.apply(null, WG) + ' per job (gather, build, farm)'], ['+ Selling', 'spare gulay + bigas sell to the truck'], ['− Gastos', '₱' + M.gastos + '/person/day from day ' + M.gastosFrom], ['− Sari-sari', 'bigas, delata, noodles'], ['Tip', 'more jobs = more wages. Farm early so there is food to sell.']]);
@@ -704,7 +705,7 @@
       h += GUIDE('Saan galing?', [['Fruit', 'Orders › Gather on mango, niyog, saging'], ['Gulay', 'Kama bed + Orders › Tanim'], ['Bigas', 'Palay › hampasan › bilaran › lusong, or the sari-sari / truck'], ['Seeds', 'kept from harvest, or bought from the naglalako (fund)'], ['Cooked', 'needs a kalan; spoils after a while']]);
       h += '<h4>Seeds</h4>' + B.cropOrder.filter(function (c) { return F.seeds[c]; }).map(function (c) { return row(cropI(c) + B.crops[c].name, F.seeds[c]); }).join('');
     } else if (HG === 'money') h = '<h4>Budget</h4>' + row(stI('money') + 'Barangay funds', '₱' + Math.round(W.budget).toLocaleString()) +
-      (B.House.list.length ? '<h4>Family money</h4>' + B.House.list.map(function (q) { return row(q.name, '₱' + Math.floor(q.money)); }).join('') : '') +
+      (B.House.list.length && !cfg.oneFund ? '<h4>Family money</h4>' + B.House.list.map(function (q) { return row(q.name, '₱' + Math.floor(q.money)); }).join('') : '') +
       '<h4>Supplier truck</h4>' + row('Next visit', B.Store.on ? 'here now' : 'day ' + (B.Store.next + 1)) + moneyGuide();
     else if (HG === 'morale') h = '<h4>Morale</h4>' + V.slice().sort(function (a, b) { return a.mood - b.mood; }).map(function (v) { return row(faceI(v) + v.name, Math.round(v.mood * 100) + '%', v.x + ',' + v.y + ',v,' + v.id); }).join('');
     elHP.innerHTML = h; elHP.style.display = HG ? 'block' : 'none'; document.body.classList.toggle('hp', !!HG);

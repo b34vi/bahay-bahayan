@@ -66,7 +66,7 @@
   // barangay wage for public work, paid from the fund into the worker's family purse
   S.wage = function (v, kind) {
     var n = (cfg.money.wage[kind] || 0) * cfg.kap.wages[S.pol.wage], h = H().byId(v.fam);
-    if (!n || !h || W.budget < n) return;
+    if (!n || !h || W.budget < n || cfg.oneFund) return;   // sandbox: one fund, no wages
     if (kind === 'rice' && v.job2 && v.job2.f === v.fam) return;   // milling your own family's palay is not public work
     W.budget -= n; h.money += n; H().earn(v.fam, n); day(); S.today.wages += n; h.paid = 1;
     if (B.Tut) B.Tut.once('wage', 'First wage: ₱' + n + ' from the barangay fund to ' + h.name + '. Every finished job pays. Tap ₱ at the top to see where money comes from.');
@@ -84,6 +84,7 @@
     var r = cfg.kap.taxes[S.pol.tax], got = 0, M = cfg.money, kapos = [];
     // L4 tax on INCOME since the last tax (wages, sales, store takings), not on savings; only families who paid feel it
     H().list.forEach(function (q, n) {
+      if (cfg.oneFund) return;                                     // sandbox: no tax, no gastos
       var t = r ? Math.floor((q.inc || 0) * r / 100) : 0; q.inc = 0;
       if (t > 0) { q.money -= t; got += t; B.Villagers.list.forEach(function (u) { if (u.fam === n + 1) B.Cook.mood(u, 'buwis', cfg.kap.taxMood * r, 24); }); }
       var g = W.day >= M.gastosFrom ? B.Cook.members(n + 1) * M.gastos : 0;                  // L4 daily gastos: money that leaves the barangay

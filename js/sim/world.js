@@ -161,7 +161,8 @@
       this.bp[i] = 0; this.claim[i] = 0; this.paid[i] = 0; this.bpG[i] = 0;
     },
     // cancel every blueprint laid out in the same drag as tile i (QA: one wall cancels its whole batch, nothing else)
-    planGroup: function (i) { var g = this.bpG[i], a = [], j; if (!this.bp[i]) return a; if (!g) return [i]; for (j = 0; j < N; j++) if (this.bp[j] && this.bpG[j] === g) a.push(j); return a; },
+    // ungrouped plans (old saves, other placement paths): the connected plan counts as one batch
+    planGroup: function (i) { var g = this.bpG[i], a = [], j; if (!this.bp[i]) return a; if (!g) { var q = [i], seen = {}; seen[i] = 1; while (q.length && a.length < 4000) { j = q.pop(); a.push(j); var x = j % COLS, y = (j / COLS) | 0; [j - 1, j + 1, j - COLS, j + COLS].forEach(function (k, d) { if (k < 0 || k >= N || seen[k] || (d < 2 && ((k / COLS) | 0) !== y)) return; seen[k] = 1; if (this.bp[k] && !this.bpG[k]) q.push(k); }, this); } return a; } for (j = 0; j < N; j++) if (this.bp[j] && this.bpG[j] === g) a.push(j); return a; },
     cancelGroup: function (i) { var a = this.planGroup(i); a.forEach(function (j) { this.cancelPlan(j); }, this); this.dirty = true; return a.length; },
     build: function (i) {
       var kind = KIND[this.bp[i]];

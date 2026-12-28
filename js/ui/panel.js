@@ -143,7 +143,7 @@
       o = W.byId[v.home];
       kv(refs.home, 'Sleeps', o ? 'Own bed' : 'On the ground');
       var hh = B.House.byId(v.fam);
-      if (hh) { kv(refs.hh, 'Family', hh.name + ' · ₱' + Math.floor(hh.money)); kv(refs.hh2, 'Food', B.Cook.servings(v.fam) + ' cooked · bigas ' + (hh.pantry.bigas || 0) + ' · gulay ' + (hh.pantry.gulay || 0)); } else { refs.hh.textContent = ''; refs.hh2.textContent = ''; }
+      if (hh) { kv(refs.hh, 'Family', hh.name + (cfg.oneFund ? '' : ' · ₱' + Math.floor(hh.money))); kv(refs.hh2, 'Food', B.Cook.servings(v.fam) + ' cooked · bigas ' + (hh.pantry.bigas || 0) + ' · gulay ' + (hh.pantry.gulay || 0)); } else { refs.hh.textContent = ''; refs.hh2.textContent = ''; }
       var ML = { meal: 'Ate well', nokanin: 'Walang kanin', gutom: 'Gutom', family: 'Ate with family', shared: 'Neighbours shared food', ubos: 'Store sold out', walangpera: 'No money to buy', buwis: 'Barangay tax', walangsahod: 'Unpaid public work', relief: 'Got relief bigas', kapos: 'Kapos (short on gastos)', bago: 'New from the barangay' }, mls = [];
       if (v.ml) for (var mk in v.ml) mls.push((v.ml[mk][0] > 0 ? '+' : '') + Math.round(v.ml[mk][0] * 100) + ' ' + (ML[mk] || mk));
       kv(refs.mood, B.T('mood'), pct(v.mood) + '%' + (mls.length ? ' · ' + mls.join(', ') : ''));
