@@ -18,7 +18,7 @@
   var World = {
     T: T, WALL: WALL, DOOR: DOOR, FLOOR: FLOOR, WINDOW: WINDOW, cols: COLS, rows: ROWS,
     terrain: new Uint8Array(N), floor: new Uint8Array(N), wall: new Uint8Array(N), hp: new Float32Array(N),
-    mat: new Uint8Array(N), win: new Uint8Array(N), bp: new Uint8Array(N), bpMat: new Uint8Array(N), buildMat: 0,
+    mat: new Uint8Array(N), win: new Uint8Array(N), bp: new Uint8Array(N), bpMat: new Uint8Array(N), bpG: new Uint16Array(N), planG: 0, buildMat: 0,
     objAt: new Int32Array(N), desig: new Uint8Array(N), claim: new Int32Array(N), chopClaim: new Int32Array(N),
     block: new Float32Array(N), room: new Int32Array(N), paid: new Uint8Array(N),   // paid: the blueprint's materials were taken when it was laid out
     rooms: [], objs: [], byId: {}, nextId: 1, moves: [], rsv: new Int32Array(N), // rsv: tile held for a move (object id)
@@ -149,7 +149,7 @@
     plan: function (kind, x, y) {
       var i = y * COLS + x, was = this.bp[i];
       if (was) this.cancelPlan(i);
-      this.bp[i] = KIND.indexOf(kind); this.bpMat[i] = this.buildMat;
+      this.bp[i] = KIND.indexOf(kind); this.bpMat[i] = this.buildMat; this.bpG[i] = this.planG;
       this.budget -= B.structs[kind].cost;
       this.takeMat(this.matFor(i)); this.paid[i] = 1;          // materials are set aside when it is laid out (no going negative later)
       if (this.terrain[i] === T.JUNGLE) this.chopTile(x, y); // a tree or rock on the plan is cut down first
@@ -158,12 +158,15 @@
       if (!this.bp[i]) return;
       this.budget += B.structs[KIND[this.bp[i]]].cost;
       if (this.paid[i]) this.giveMat(this.matFor(i), 1);       // a cancelled plan gives its materials back
-      this.bp[i] = 0; this.claim[i] = 0; this.paid[i] = 0;
+      this.bp[i] = 0; this.claim[i] = 0; this.paid[i] = 0; this.bpG[i] = 0;
     },
+    // cancel every blueprint laid out in the same drag as tile i (QA: one wall cancels its whole batch, nothing else)
+    planGroup: function (i) { var g = this.bpG[i], a = [], j; if (!this.bp[i]) return a; if (!g) return [i]; for (j = 0; j < N; j++) if (this.bp[j] && this.bpG[j] === g) a.push(j); return a; },
+    cancelGroup: function (i) { var a = this.planGroup(i); a.forEach(function (j) { this.cancelPlan(j); }, this); this.dirty = true; return a.length; },
     build: function (i) {
       var kind = KIND[this.bp[i]];
       if (!this.paid[i]) this.takeMat(this.matFor(i));          // older saves: blueprints laid out before materials were set aside
-      this.bp[i] = 0; this.claim[i] = 0; this.paid[i] = 0;
+      this.bp[i] = 0; this.claim[i] = 0; this.paid[i] = 0; this.bpG[i] = 0;
       if (kind === 'wall' || kind === 'door' || !this.wall[i] && kind === 'window') this.mat[i] = this.bpMat[i];
       this.apply(kind, i % COLS, (i / COLS) | 0, true);
     },
@@ -396,7 +399,7 @@
       var r = rng(seed), x, y, i, k, self = this;
       this.terrain.fill(T.GRASS); this.floor.fill(0); this.wall.fill(0); this.hp.fill(0);
       this.objAt.fill(0); this.desig.fill(0); this.claim.fill(0); this.chopClaim.fill(0); this.block.fill(0);
-      this.mat.fill(0); this.win.fill(0); this.bp.fill(0); this.bpMat.fill(0); this.paid.fill(0);
+      this.mat.fill(0); this.win.fill(0); this.bp.fill(0); this.bpMat.fill(0); this.bpG.fill(0); this.paid.fill(0);
       this.objs.length = 0; this.byId = {}; this.nextId = 1; this.moves.length = 0; this.rsv.fill(0);
       this.budget = cfg.startBudget; this.day = 1; this.time = cfg.daySec * cfg.startPhase;
       this.poop = []; if (B.Terra) B.Terra.reset(); if (B.Clean) B.Clean.reset(); if (B.Farm) B.Farm.reset(); if (B.Trash) B.Trash.reset(); if (B.Truck) B.Truck.reset(); if (B.Store) B.Store.reset(); if (B.Peddler) B.Peddler.reset(); if (B.Rice) B.Rice.reset(); if (B.Cook) B.Cook.reset(); if (B.House) B.House.reset(); if (B.Tut) B.Tut.reset(); if (B.Jobs) B.Jobs.reset(); if (B.Log) B.Log.reset(); if (B.Party) B.Party.reset(); this.town = null;
@@ -525,7 +528,7 @@
         budget: this.budget, time: this.time, daySec: cfg.daySec,
         t: Array.from(this.terrain), f: Array.from(this.floor), w: Array.from(this.wall),
         h: Array.from(this.hp, Math.round), d: Array.from(this.desig),
-        m: Array.from(this.mat), wn: Array.from(this.win), bp: Array.from(this.bp), bm: Array.from(this.bpMat), bpp: Array.from(this.paid).reduce(function (a, q, j) { if (q) a.push(j); return a; }, []),
+        m: Array.from(this.mat), wn: Array.from(this.win), bp: Array.from(this.bp), bm: Array.from(this.bpMat), bg: Array.from(this.bpG).reduce(function (a, g, j) { if (g) a.push(j, g); return a; }, []), pg: this.planG, bpp: Array.from(this.paid).reduce(function (a, q, j) { if (q) a.push(j); return a; }, []),
         o: this.objs.map(function (o) { return o.type === 'bilaran' && o.load ? [o.type, o.x, o.y, o.rot, o.hp, 0, [o.fam || 0, null, o.load, Math.round(o.dry * 100) / 100]] : o.stock ? [o.type, o.x, o.y, o.rot, o.hp, o.sign || 0, [o.fam || 0, o.stock]] : [o.type, o.x, o.y, o.rot, o.hp, o.sign]; })
           // a carried object is saved as already installed
           .concat(this.moves.filter(function (m) { return m.carried; }).map(function (m) { return [m.type, m.x, m.y, m.rot, m.obj.hp, m.obj.sign]; })),
@@ -552,6 +555,7 @@
       if (m) { this.applyMap(); for (i = 0; i < N; i++) if (d.t[i] === T.GRASS && this.resAt[i]) this.clearRes(this.resAt[i] - 1); } // cleared lots stay cleared
       if (d.wn) this.win.set(d.wn);
       if (d.m) { this.mat.set(d.m); this.bp.set(d.bp); this.bpMat.set(d.bm); }
+      this.bpG.fill(0); var bg = d.bg || []; for (i = 0; i + 1 < bg.length; i += 2) this.bpG[bg[i]] = bg[i + 1]; this.planG = d.pg || 0;   // old saves: no groups, each plan cancels alone
       this.paid.fill(0); (d.bpp || []).forEach(function (j) { this.paid[j] = 1; }, this);
       this.objs.length = 0; this.byId = {}; this.nextId = 1; this.moves.length = 0; this.rsv.fill(0);
       for (i = 0; i < d.o.length; i++) {

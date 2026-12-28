@@ -65,7 +65,7 @@
     if (dup) { dup.t = life; dup.el.classList.remove('out'); return; }
     var el = document.createElement('div'), c = KIND[k];
     el.className = 'toast box px t-' + k; el.style.borderLeftColor = c[0];
-    el.innerHTML = '<span class="ti" style="background:' + c[0] + '">' + c[1] + '</span><span class="tm"></span>' + (at ? '<span class="tgo">Show ›</span>' : '') + '<span class="tx">✕</span>';
+    el.innerHTML = '<span class="ti" style="background:' + c[0] + '">' + c[1] + '</span><span class="tm"></span>' + (at ? '<span class="tgo">' + (at.label || 'Show ›') + '</span>' : '') + '<span class="tx">✕</span>';
     var tm = el.querySelector('.tm');   // one line block per sentence; keep "(…)" and "₱ 5" together
     m.replace(/\([^)]*\)/g, function (p) { return p.length > 14 ? p : p.replace(/ /g, '\u00a0'); }).split(/([.!?]) (?=[A-Z])/).reduce(function (a, p, i) { if (i % 2) a[a.length - 1] += p; else a.push(p); return a; }, []).forEach(function (line) { mk('span', null, line.replace(/ (\S+)$/, '\u00a0$1'), tm); });   // no one-word last line
     var t = { m: m, el: el, t: life, at: at, sticky: sticky };
@@ -407,6 +407,15 @@
   }
   function clampT(v, m) { return Math.max(0, Math.min(m - 1, v)); }
 
+  // a click/tap on a blueprint offers to cancel the whole batch it was laid out with
+  function planPrompt() {
+    if (S.tx < 0) return;
+    var i0 = S.ty * COLS + S.tx; if (!W.bp[i0]) return;
+    var n = W.planGroup(i0).length;
+    var fn = function () { if (!W.bp[i0]) return null; var c = W.cancelGroup(i0); toast('Plan cancelled (' + c + ' tiles), refunded'); return null; };
+    fn.label = 'Cancel plan';
+    B.notify('Planned build here (' + n + ' tile' + (n > 1 ? 's' : '') + ', laid out together).', fn, 'info', 6);
+  }
   function cancel() {
     S.drag = null;
     if (S.tool !== 'select') { S.tool = 'select'; markTool(); if (refs.binfo) refs.binfo.textContent = ''; }
@@ -415,8 +424,9 @@
   }
 
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });   // no browser autoscroll on middle click
   // iPad: one finger pans in select mode, long-press then drag = box select, two fingers = pinch zoom + pan
-  var TP = {}, TPn = 0, PINCH = null, lpT = 0;
+  var TP = {}, TPn = 0, PINCH = null, lpT = 0, MPAN = null;
   function pinchStart() {
     var k = Object.keys(TP), a = TP[k[0]], c = TP[k[1]];
     S.drag = null; clearTimeout(lpT);
@@ -429,7 +439,12 @@
       if (TPn === 2) { pinchStart(); return; }
       if (TPn > 2 || PINCH) return;
     }
-    if (e.button === 2) { cancel(); return; }
+    if (e.button === 1) { e.preventDefault(); cv.setPointerCapture(e.pointerId); MPAN = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }   // middle mouse: pan
+    if (e.button === 2) {
+      if (S.drag) { S.drag = null; return; }                        // cancel the drag in progress only, keep the tool
+      if (S.tool === 'select' && S.tx >= 0 && W.bp[S.ty * COLS + S.tx]) { var nc = W.cancelGroup(S.ty * COLS + S.tx); toast('Plan cancelled (' + nc + ' tile' + (nc > 1 ? 's' : '') + '), refunded'); return; }
+      cancel(); return;
+    }
     if (e.button !== 0) return;
     cv.setPointerCapture(e.pointerId);
     var tx = clampT(ex, COLS), ty = clampT(ey, ROWS), isSel = S.tool === 'select';
@@ -444,6 +459,7 @@
     }
   });
   cv.addEventListener('pointermove', function (e) {
+    if (MPAN && MPAN.id === e.pointerId) { cam.x -= (e.clientX - MPAN.x) / cam.zoom; cam.y -= (e.clientY - MPAN.y) / cam.zoom; camera.clamp(vw, vh); MPAN.x = e.clientX; MPAN.y = e.clientY; return; }
     if (e.pointerType === 'touch' && TP[e.pointerId]) {
       TP[e.pointerId].x = e.clientX; TP[e.pointerId].y = e.clientY;
       if (PINCH) {
@@ -481,6 +497,7 @@
   cv.addEventListener('pointercancel', function (e) { touchEnd(e); S.drag = null; clearTimeout(lpT); });
   cv.addEventListener('pointerup', function (e) {
     clearTimeout(lpT);
+    if (MPAN && MPAN.id === e.pointerId) { MPAN = null; return; }
     if (touchEnd(e)) return;
     var d = S.drag;
     if (d && d.id === e.pointerId && e.button === 0) {
@@ -490,7 +507,7 @@
         if (d.touch && d.moved && !d.lp) { /* panned */ }
         else if (d.moved) B.Select.rect(S, d.x0, d.y0, d.x1, d.y1, e.shiftKey);
         else if (d.lp) { B.Select.point(S, S.hx, S.hy, false); B.Select.same(S, cam.x / TS, cam.y / TS, (cam.x + vw / cam.zoom) / TS, (cam.y + vh / cam.zoom) / TS); }
-        else B.Select.point(S, S.hx, S.hy, e.shiftKey);
+        else { B.Select.point(S, S.hx, S.hy, e.shiftKey); planPrompt(); }
       } else {
         S.drag.active = true;
         B.Tools.commit(S, toast);
@@ -512,7 +529,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === ' ') { e.preventDefault(); setSpeedIdx(S.speed ? 0 : lastSpeed); }
     else if (k === '1' || k === '2' || k === '3') setSpeedIdx(+k);
-    else if (k === 'escape') { if (elMenu.style.display === 'block') toggleMenu(); else cancel(); }
+    else if (k === 'escape') { if (elMenu.style.display === 'block') toggleMenu(); else if (S.drag) S.drag = null; else if (S.tool !== 'select' || mode !== 'select' || S.sel.v.length + S.sel.o.length + S.sel.w.length + S.sel.t.length + (S.sel.a ? S.sel.a.length : 0)) cancel(); else toggleMenu(); }
     else if (k === 'h') toggleMenu();
     else if (k === 'r') S.rot = (S.rot + (S.onWall ? 2 : 1)) & 3;
     else if (k === 'n') { W.buildMat ^= 1; toast(T('material') + ': ' + T(W.buildMat ? 'block' : 'kubo')); if (mode === 'build') buildDrawer(); }

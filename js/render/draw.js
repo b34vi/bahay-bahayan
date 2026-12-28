@@ -640,6 +640,12 @@
       ctx.strokeRect(mx, my, mw, mh); ctx.setLineDash([]);
     }
 
+    // orders / build drag: tile-aligned outline of the area being marked (QA: see the whole selection, not only the hits)
+    if (d && d.active && S.tool !== 'select' && S.tool !== 'obj' && S.tool !== 'move' && S.tool !== 'door' && S.tool !== 'window') {
+      var ax = Math.min(d.x0, d.x1) * TS, ay = Math.min(d.y0, d.y1) * TS, aw = (Math.abs(d.x1 - d.x0) + 1) * TS, ah = (Math.abs(d.y1 - d.y0) + 1) * TS;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 / zoom; ctx.setLineDash([6 / zoom, 4 / zoom]);
+      ctx.strokeRect(ax, ay, aw, ah); ctx.setLineDash([]);
+    }
     PA.grain(ctx, vw, vh, dpr, cam.x, cam.y, zoom);
     // names: constant on-screen size at any zoom
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

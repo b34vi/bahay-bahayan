@@ -9,7 +9,7 @@
 // - Strikes (axe, hammer, shovel, pick, bamboo) play on the pose's strike frame, one hit each, from a small pool.
 // - Ongoing chores (cooking, pump, bathing, laundry, sweeping, basketball) are sustained loops that follow the
 //   nearest person doing them and stop when nobody is.
-// - Game time drives game sounds: paused = no effects; wind, animal calls and music gaps run on game time.
+// - Game time drives game sounds: paused = no effects, but music plays on and ambience drops to half; wind, animal calls and music gaps run on game time.
 // Responses are direct: level changes settle in ~0.1 s, only day/night and music fade slowly.
 (function (B) {
   var cfg = B.cfg, W = B.World, cam = B.cam, TS = cfg.tile, COLS = cfg.cols, ROWS = cfg.rows, SC = cfg.sound;
@@ -144,17 +144,16 @@
   }
   function music(dtReal, dtGame, h, paused, speed) {
     var hr = cfg.daySec / 24;
-    if (M.after >= 0 && !paused) { M.after -= dtReal; if (M.after < 0 && !M.cur) { M.t = 0; M.cued = 0; } }
+    if (M.after >= 0) { M.after -= dtReal; if (M.after < 0 && !M.cur) { M.t = 0; M.cued = 0; } }
     if (M.cur) {
-      if (!paused) M.left -= dtReal;
+      M.left -= dtReal;
       if (!M.fade && (!inWin(M.cur, h) || M.left <= 3)) M.fade = 1;       // out of its time of day, or its length is up
       if (M.fade) {
         var L = loops[M.cur];
-        if (paused) { if (L && L.cur !== -1) { L.g.gain.cancelScheduledValues(AC.currentTime); L.g.gain.setValueAtTime(L.g.gain.value, AC.currentTime); L.cur = -1; } return; }  // hold the fade while paused
-        loop(M.cur, 0, 'music', SC.musicFadeH * hr / speed / 3);  // fade measured in game time
-        if (!L || L.g.gain.value < 0.004) { loop(M.cur, 0, 'music'); M.last = M.cur; M.cur = null; M.fade = 0; M.t = M.cued ? (M.after > 0 ? M.after * speed : 0) : SC.musicGap[0] + Math.random() * (SC.musicGap[1] - SC.musicGap[0]); M.cued = 0; }
-      } else { M.inT += dtReal; loop(M.cur, paused ? 0.45 : 1, 'music', M.inT < 6 ? 4 : 1.2); }   // slow rise = crossfade out of the cue
-    } else if ((M.t -= dtGame) <= 0) {
+        loop(M.cur, 0, 'music', SC.musicFadeH * hr / (speed || 1) / 3);  // paused: fade on real time (music keeps playing in pause, QA Dec 28)  // fade measured in game time
+        if (!L || L.g.gain.value < 0.004) { loop(M.cur, 0, 'music'); M.last = M.cur; M.cur = null; M.fade = 0; M.t = M.cued ? (M.after > 0 ? M.after * (speed || 1) : 0) : SC.musicGap[0] + Math.random() * (SC.musicGap[1] - SC.musicGap[0]); M.cued = 0; }
+      } else { M.inT += dtReal; loop(M.cur, paused ? 0.8 : 1, 'music', M.inT < 6 ? 4 : 1.2); }   // slow rise = crossfade out of the cue
+    } else if ((M.t -= paused ? dtReal : dtGame) <= 0) {
       M.cur = pickMusic(h);
       if (!M.cur) { M.t = hr / 4; return; }                    // nothing fits this hour (dusk, dawn): try again soon
       M.left = SC.musicLen[0] + Math.random() * (SC.musicLen[1] - SC.musicLen[0]); M.inT = 0; get(M.cur);
@@ -290,11 +289,11 @@
     var h = B.Day.hour();
     if ((envT -= dt) <= 0) { envT = 1 / 6; env(); }
     var day = h < 5 ? 0 : h < 6.5 ? (h - 5) / 1.5 : h < 18 ? 1 : h < 19 ? 1 - (h - 18) : 0;
-    var bed = paused ? 0 : SC.ambVol * (0.45 + 0.55 * V.zf);                // paused: the world goes quiet too
+    var bed = (paused ? 0.5 : 1) * SC.ambVol * (0.45 + 0.55 * V.zf);                // paused: the world goes quiet too
     loop('amb-day-jungle', bed * day * (0.35 + 0.65 * jd));
     loop('amb-night', bed * (1 - day) * (0.5 + 0.5 * jd));
     var w = wd <= SC.riverMin ? 1 : wd >= SC.waterReach ? 0 : Math.pow(1 - (wd - SC.riverMin) / (SC.waterReach - SC.riverMin), 1.5);
-    loop('amb-sapa', (paused ? 0 : SC.riverVol) * w * (0.35 + 0.65 * V.zf), 'world', SC.tc, SC.riverBright[0] + (SC.riverBright[1] - SC.riverBright[0]) * w);   // soft brook bed, never 'ear in the water'
+    loop('amb-sapa', (paused ? 0.5 : 1) * SC.riverVol * w * (0.35 + 0.65 * V.zf), 'world', SC.tc, SC.riverBright[0] + (SC.riverBright[1] - SC.riverBright[0]) * w);   // soft brook bed, never 'ear in the water'
     if (lastHour >= 0 && !paused) {                          // time-of-day cues when the hour is crossed
       if (lastHour < 5 && h >= 5) { one('cue-madaling-araw', SC.cueVol, -0.3, 'amb', 0, 0.02); cueThenMusic(2.5); }
       if (lastHour < 18 && h >= 18) one('cue-orasyon', SC.cueVol * 0.8, 0.2, 'amb', 0, 0);

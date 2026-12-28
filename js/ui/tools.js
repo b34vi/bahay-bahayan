@@ -173,6 +173,7 @@
       if (anyNew) { toast(B.T('f_min')); return; }
     }
     if (S.tool === 'linis') { var nr = B.Clean.order(rx0, ry0, rx1, ry1); toast(nr ? B.T('linis_ok') : B.T('linis_none')); return; }
+    W.planG = W.planG % 65535 + 1;                              // one id per drag: cancelling one plan cancels this batch
     for (i = 0; i < pn; i++) {
       if (PK[i] !== 1) continue;
       t = PT[i];
