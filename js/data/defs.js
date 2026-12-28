@@ -1,6 +1,6 @@
 BRGY.structs = {
   // mat: materials used when a villager builds it (ASSUMED numbers, to tune with Bea). wall: [kubo, hollow block]
-  wall:  { name: 'Wall',  cost: 15, mat: [{ bamboo: 2 }, { stone: 2 }] },
+  wall:  { name: 'Wall',  cost: 15, mat: [{ bamboo: 2 }, { stone: 2 }, { wood: 2 }, {}] },   // 0 lala, 1 hollow block, 2 tabla; 3 yero = art only, unlocks later (scraps/ores)
   floor: { name: 'Floor', cost: 5, mat: { wood: 1 } },
   door:  { name: 'Door',  cost: 80, mat: { wood: 2 } },
   window: { name: 'Window', cost: 60, mat: { wood: 1 } } // includes the wall it sits in (+ that wall's material)

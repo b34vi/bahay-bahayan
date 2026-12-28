@@ -204,14 +204,14 @@
   }
   // wall material picker (like emoji skin tones): the Material card opens a row of options. A material you can't
   // afford yet shows as a locked '?' (no spoiler). Picking one also offers to rebuild selected walls in it.
-  var WMAT = [['Lala', '▧', 'bamboo'], ['Hollow block', '▥', 'stone']], MP = null;
+  var WMAT = [['Lala', '▧', 'bamboo'], ['Hollow block', '▥', 'stone'], ['Tabla', '☰', 'wood']]   // Yero (mat 3) art is in walls.js; unlocks later with scraps/ores, MP = null;
   function matNeed(m) { var q = B.structs.wall.mat[m] || {}, k; for (k in q) if ((W.stock[k] || 0) < q[k]) return k; return ''; }
   function matPick(anchor) {
     if (!MP) { MP = mk('div', 'box px', null, document.body); MP.id = 'mpick'; document.addEventListener('pointerdown', function (e) { if (MP.style.display === 'flex' && !e.target.closest('#mpick') && !e.target.closest('.mtag') && e.target.closest('.card') !== anchor) MP.style.display = 'none'; }); }
     MP.innerHTML = '';
     WMAT.forEach(function (m, n) {
       var lack = matNeed(n), q = B.structs.wall.mat[n], k, need = [];
-      for (k in q) need.push(q[k] + ' ' + k);
+      for (k in q) need.push(q[k] + ' ' + stI(k).replace('margin-right:6px', 'margin-right:2px') + k);
       var b = mk('button', 'tb' + (W.buildMat === n ? ' on' : ''), lack ? '<span class="ic">?</span><b>???</b><small>need more ' + lack + '</small>' : '<span class="ic">' + m[1] + '</span><b>' + m[0] + '</b><small>' + need.join(', ') + ' / tile</small>', MP);
       if (lack && W.buildMat !== n) b.disabled = true;
       b.onclick = function () {

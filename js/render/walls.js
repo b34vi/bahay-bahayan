@@ -3,7 +3,8 @@
   var cfg = B.cfg, W = B.World, COLS = cfg.cols, TS = cfg.tile, K = 2, H = 22, CAP = 6, FH = H + CAP;
   var BAM = ['#7a5c2c', '#a07f3e', '#c3a05b', '#dcc078', '#efdc9e'], WOOD = ['#2e1a14', '#55291f', '#7a3d28'];
   var STONE = ['#3a3d3c', '#5f6560', '#878d84', '#b2b5a8', '#d6d6c8'], SHUT = ['#2f5f86', '#7badca', '#b8d3e8'], PLY = ['#6b4a2c', '#9a7044', '#c2955c', '#d6ae74'];
-  var PAL = [[BAM[1], BAM[3], BAM[0]], [STONE[3], STONE[4], STONE[2]]]; // base, lit, dark per material (0 kubo, 1 block)
+  var TAB = ['#4a3b2e', '#6e5a46', '#8a7560', '#a28c74', '#b8a48a'], YER = ['#5c666c', '#8a9499', '#a3acb0', '#b6bec1', '#c9d0d2'], RUST = ['#8a4a26', '#a8653a', '#9a5a32'];
+  var PAL = [[BAM[1], BAM[3], BAM[0]], [STONE[3], STONE[4], STONE[2]], [TAB[2], TAB[4], TAB[1]], [YER[2], YER[3], YER[1]]]; // base, lit, dark per material (0 lala, 1 block, 2 tabla, 3 yero)
   var cache = {}, q = 0, c = null;
 
   function rnd(n) { q = (Math.imul(q ^ (q >>> 15), 0x2C1B3C6D) + 0x9E3779B9) | 0; return (q >>> 0) % n; }
@@ -32,6 +33,36 @@
     for (i = 0; i < H; i++) dot(rnd(14), y0 + rnd(H), 2, [STONE[3], STONE[4], '#a7aa9e'][rnd(3)]);
     dot(0, y0 + H - 1, 16, STONE[1]);
   }
+  function tabla(y0) {                       // horizontal wooden planks (tabla), 4 px boards, dark seams, nails at the posts
+    var x, y, b, col;
+    for (y = 0; y < H; y++) {
+      b = (y / 4) | 0;
+      for (x = 0; x < 16; x++) {
+        col = (y % 4 === 3) ? TAB[0] : (y % 4 === 0 ? TAB[3] : TAB[2]);
+        if (b % 2 && y % 4 !== 3 && rnd(100) < 10) col = TAB[1];
+        if (y % 4 === 1 && rnd(100) < 6) col = TAB[4];
+        dot(x, y0 + y, 1, col);
+      }
+      if (y % 4 === 3) continue;
+    }
+    for (y = 1; y < H; y += 4) { dot(1, y0 + y, 1, TAB[0]); dot(14, y0 + y, 1, TAB[0]); }
+    dot(0, y0, 1, TAB[1], H); dot(15, y0, 1, TAB[1], H); dot(0, y0 + H - 1, 16, TAB[0]);
+  }
+  function yero(y0) {                        // corrugated GI sheet: soft ribs, lap seam, rust streaks running down from the nails
+    var x, y, v, col;
+    for (y = 0; y < H; y++) for (x = 0; x < 16; x++) {
+      v = x % 4; col = v === 0 ? YER[1] : v === 1 ? YER[2] : v === 2 ? YER[4] : YER[3];
+      dot(x, y0 + y, 1, col);
+    }
+    dot(0, y0 + 10, 16, YER[0]); dot(0, y0 + 11, 16, YER[4]);                  // lap seam: upper sheet over lower
+    for (x = 2; x < 16; x += 4) {
+      dot(x, y0 + 1, 1, YER[0]); dot(x, y0 + 9, 1, YER[0]); dot(x, y0 + H - 3, 1, YER[0]);
+      if (rnd(3)) { var L = 2 + rnd(4); dot(x, y0 + 12, 1, RUST[rnd(3)], L); }   // streak below the seam nail
+    }
+    for (x = 0; x < 16; x++) if (rnd(100) < 45) dot(x, y0 + H - 2, 1, RUST[rnd(3)]);   // rusty bottom edge
+    dot(0, y0 + H - 1, 16, YER[0]);
+  }
+  var FACE = [sawali, cement, tabla, yero];
   function cap(m) {
     var p = PAL[m], i;
     dot(0, 0, 16, p[0], CAP); dot(0, 1, 16, p[1]); dot(0, CAP - 1, 16, p[2]);
@@ -84,9 +115,9 @@
     cv = cache[key] = document.createElement('canvas'); cv.width = 16; cv.height = FH;
     c = cv.getContext('2d'); q = 1234 + va * 7919 + m * 31;
     if (type === 2 || type === 3) { door(m, type === 3); return cv; }
-    (m ? cement : sawali)(CAP);
+    FACE[m](CAP);
     if (type !== 1) {
-      if (type === 4) (m ? winBlock : winKubo)();
+      if (type === 4) (m === 1 || m === 3 ? winBlock : winKubo)();
       cap(m);
       if (x0 > 0) c.clearRect(0, 0, x0, FH);
       if (x1 < 16) c.clearRect(x1, 0, 16 - x1, FH);
