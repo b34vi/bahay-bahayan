@@ -18,14 +18,17 @@
   var STEPS = [
     { id: 'kalan', t: 'Build a kalan', h: 'Build › Home › Kalan. No kalan = raw food only, and most of it is wasted.', ok: function () { return has('stove') || has('kitchen'); } },
     { id: 'prutas', t: 'Pick fruit', h: 'Orders › Gather on a mango, niyog or saging tree. Food for the first days.', ok: function () { return marked(['harvest']); } },
+    { id: 'pera', t: 'Check your money', h: 'Tap ₱ at the top: the barangay fund pays for builds and wages; families earn from jobs and selling food.', ok: function () { return !!B.seenMoney; } },
     { id: 'tubig', t: 'A water source', h: 'Build › Hygiene › Poso or Balon near where they live. The CR and bath only work near water.', ok: function () { return has('poso') || has('balon'); } },
     { id: 'cr', t: 'A CR near the water', h: 'Build › Hygiene › Kubeta beside the poso. No CR = poop outside and people get sick.', ok: function () { return wetHas(['kubeta', 'inodoro']); } },
     { id: 'ligo', t: 'A place to bathe', h: 'Build › Hygiene › Balde + tabo near the water. Low hygiene = bad mood, then sickness.', ok: function () { return wetHas(['balde']); } },
     { id: 'gulay', t: 'Plant gulay in kama beds', h: 'Build › Earthworks › Kama near water, then Orders › Tanim › Pechay. Ready in 1.5 days.', ok: function () { return plots(2, false); } },
     { id: 'kahoy', t: 'Gather materials', h: 'Orders › Gather on trees (wood) and kawayan (bamboo). Walls and beds need them.', ok: function () { return marked(['chop', 'cut', 'mine']); } },
+    { id: 'sahod', t: 'Earn first wages', h: 'Every finished job (gather, build, farm) pays the worker ₱ from the fund. Families spend it on bigas and gastos.', ok: function () { return B.House.list.some(function (q) { return q.paid; }); } },
     { id: 'bahay', t: 'Build a house', h: 'Build › Structure › Room: drag walls 3x3 or bigger, add a door. Kubo walls use bamboo.', ok: function () { return W.rooms.some(function (r) { return r.indoor; }); } },
     { id: 'kama', t: 'Beds for everyone', h: 'Build › Home › Papag inside the house. Sleeping on the floor hurts rest.', ok: function () { return count('bed') >= B.Villagers.list.length; } },
     { id: 'palay', t: 'Plant palay', h: 'Build › Earthworks › Palayan touching a river or kanal, then Orders › Tanim › Palay. Ripe in 4 days.', ok: function () { return plots(1, true); } },
+    { id: 'benta', t: 'Sell spare food to the truck', h: 'When the supplier truck comes, spare gulay and bigas sell by themselves. That is family income.', ok: function () { return B.House.list.some(function (q) { return q.sold; }); } },
     { id: 'rice', t: 'Build the rice stations', h: 'Build › Farm: hampasan, bilaran, lusong. Palay becomes bigas; spare bigas sells to the truck.', ok: function () { return has('hampasan') && has('bilaran') && has('lusong'); } }
   ];
 
@@ -51,6 +54,8 @@
     });
     if (h === last) return; last = h; el.innerHTML = h; el.style.display = '';
   }
+  // one-time explainers the first time a money flow happens (real start only; saved with the checklist)
+  T.once = function (k, msg) { if (!T.on || T.done['x_' + k]) return; T.done['x_' + k] = 1; if (B.notify) B.notify(msg, null, 'info', 10); };
   T.tick = function (dt) {
     acc += dt; if (acc < 0.5) return; acc = 0;
     if (T.on) STEPS.forEach(function (s) {

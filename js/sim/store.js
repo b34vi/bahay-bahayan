@@ -68,7 +68,8 @@
     var n = (cfg.money.wage[kind] || 0) * cfg.kap.wages[S.pol.wage], h = H().byId(v.fam);
     if (!n || !h || W.budget < n) return;
     if (kind === 'rice' && v.job2 && v.job2.f === v.fam) return;   // milling your own family's palay is not public work
-    W.budget -= n; h.money += n; H().earn(v.fam, n); day(); S.today.wages += n;
+    W.budget -= n; h.money += n; H().earn(v.fam, n); day(); S.today.wages += n; h.paid = 1;
+    if (B.Tut) B.Tut.once('wage', 'First wage: ₱' + n + ' from the barangay fund to ' + h.name + '. Every finished job pays. Tap ₱ at the top to see where money comes from.');
     if (B.pop) B.pop(v.x, v.y - 1, '+₱' + n);
   };
   function day() { if (S.today.day !== W.day) S.today = { wages: 0, tax: 0, day: W.day }; }
@@ -88,7 +89,8 @@
       var g = W.day >= M.gastosFrom ? B.Cook.members(n + 1) * M.gastos : 0;                  // L4 daily gastos: money that leaves the barangay
       if (q.money >= g) q.money -= g; else { q.money = 0; kapos.push(q.name); B.Villagers.list.forEach(function (u) { if (u.fam === n + 1) B.Cook.mood(u, 'kapos', M.kaposMood, 24); }); }
     });
-    W.budget += got + cfg.kap.ira; S.today.tax = got; S.today.ira = cfg.kap.ira;      // L4 allotment: steady outside money into the fund
+    W.budget += got + cfg.kap.ira; S.today.tax = got; S.today.ira = cfg.kap.ira;
+    if (B.Tut) { B.Tut.once('ira', 'Morning: the barangay fund got its ₱' + cfg.kap.ira + ' daily allotment. Builds, wages and seeds are paid from this fund.'); if (W.day >= M.gastosFrom) B.Tut.once('gastos', 'From today each family pays ₱' + M.gastos + ' per person a day in gastos (load, kuryente, school). Wages and selling food cover it.'); }      // L4 allotment: steady outside money into the fund
     if (kapos.length && B.notify) B.notify(kapos.join(', ') + ' could not cover the daily gastos (load, kuryente, school). Kapos.', null, 'warn', 6);
     if (!cfg.kap.wages[S.pol.wage]) mood('walangsahod', cfg.kap.cutMood, 24);
     if (got && B.notify) B.notify('Families paid ₱' + got + ' in barangay tax (' + r + '% of yesterday\'s income).', null, 'info', 5, true);
@@ -164,6 +166,7 @@
       x = Math.floor((q.pantry.bigas || 0) - m * C.bigasKeep); if (x > 0) { q.pantry.bigas -= x; q.money += x * C.bigasPrice; q.inc = (q.inc || 0) + x * C.bigasPrice; s.push(x + ' bigas ₱' + x * C.bigasPrice); }
       if (buy) { var b = 0; while ((q.pantry.bigas || 0) < m * C.bigasLow && q.money >= C.truckBigas) { q.money -= C.truckBigas; q.pantry.bigas = (q.pantry.bigas || 0) + 1; b++; } if (b) s.push('bought ' + b + ' bigas -₱' + b * C.truckBigas); }
       if (s.length) out.push(q.name + ': ' + s.join(', '));
+      if (s.length && /₱/.test(s[0]) && !/bought/.test(s[0])) { q.sold = 1; if (B.Tut) B.Tut.once('sell', 'Spare gulay and bigas sold to the truck. That is family income. Keep farming to earn more.'); }
     });
     return out.length ? ' ' + out.join('. ') + '.' : '';
   }

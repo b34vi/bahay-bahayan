@@ -5,6 +5,8 @@
   var elMenu = document.getElementById('menu'), T = B.T;
   function toggleMenu() { elMenu.style.display = elMenu.style.display === 'block' ? 'none' : 'block'; }
   document.getElementById('menubtn').onclick = toggleMenu;
+  var TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+  if (TOUCH) document.body.classList.add('touch');
   var bar = document.getElementById('bar'), spd = document.getElementById('speed');
   var vw = 0, vh = 0, dpr = 1;
   var S = {
@@ -164,6 +166,22 @@
       b.onclick = function () { setMode(mode === m[0] && m[0] !== 'select' ? 'select' : m[0]); };
       modeBtns[m[0]] = b;
     });
+  }
+  // touch action strip: the keyboard-only actions (R, N, M, Esc) as buttons; shown only on touch screens
+  var ACT = null, actKey = '';
+  function actTick() {
+    if (!TOUCH) return;
+    if (!ACT) { ACT = mk('div', 'box px', null, document.body); ACT.id = 'act'; }
+    var placing = S.tool !== 'select', one = S.sel.o.length === 1 && !!W.byId[S.sel.o[0]], any = S.sel.v.length + S.sel.o.length + S.sel.w.length + S.sel.t.length + (S.sel.a ? S.sel.a.length : 0) > 0;
+    var k = (placing ? 'p' + S.tool : '') + (one ? 'o' : '') + (any ? 'a' : '') + W.buildMat + mode;
+    if (k === actKey) return; actKey = k;
+    ACT.innerHTML = '';
+    function btn(label, fn) { var b = mk('button', 'tb', label, ACT); b.onclick = fn; }
+    if (placing && S.tool !== 'demolish') btn('⟳ ' + T('rotate').replace(/^R /, ''), function () { S.rot = (S.rot + (S.onWall ? 2 : 1)) & 3; });
+    if (placing && mode === 'build') btn((W.buildMat ? '▥ ' : '▧ ') + T(W.buildMat ? 'block' : 'kubo'), function () { W.buildMat ^= 1; buildDrawer(); actKey = ''; });
+    if (!placing && one) btn('✥ Move', startMove);
+    if (placing || any || mode !== 'select') btn('✕ ' + (placing ? 'Cancel' : 'Close'), function () { cancel(); actKey = ''; });
+    ACT.style.display = ACT.children.length ? 'flex' : 'none';
   }
   function buildDrawer() {
     var d = DRAW.build, tabs, row, strip, info, list;
@@ -397,42 +415,81 @@
   }
 
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  // iPad: one finger pans in select mode, long-press then drag = box select, two fingers = pinch zoom + pan
+  var TP = {}, TPn = 0, PINCH = null, lpT = 0;
+  function pinchStart() {
+    var k = Object.keys(TP), a = TP[k[0]], c = TP[k[1]];
+    S.drag = null; clearTimeout(lpT);
+    PINCH = { d: Math.hypot(a.x - c.x, a.y - c.y) || 1, mx: (a.x + c.x) / 2, my: (a.y + c.y) / 2 };
+  }
   cv.addEventListener('pointerdown', function (e) {
     evTile(e);
+    if (e.pointerType === 'touch') {
+      TP[e.pointerId] = { x: e.clientX, y: e.clientY }; TPn++;
+      if (TPn === 2) { pinchStart(); return; }
+      if (TPn > 2 || PINCH) return;
+    }
     if (e.button === 2) { cancel(); return; }
     if (e.button !== 0) return;
     cv.setPointerCapture(e.pointerId);
     var tx = clampT(ex, COLS), ty = clampT(ey, ROWS), isSel = S.tool === 'select';
     S.drag = {
-      id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, touch: e.pointerType === 'touch',
+      id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, touch: e.pointerType === 'touch', lp: false,
       x0: tx, y0: ty, x1: tx, y1: ty, wx0: S.hx * TS, wy0: S.hy * TS, wx1: S.hx * TS, wy1: S.hy * TS, active: !isSel
     };
+    if (e.pointerType === 'touch' && isSel) {
+      var d0 = S.drag;
+      clearTimeout(lpT);
+      lpT = setTimeout(function () { if (S.drag === d0 && !d0.moved) { d0.lp = true; d0.active = true; if (navigator.vibrate) navigator.vibrate(15); } }, cfg.longPress);
+    }
   });
   cv.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch' && TP[e.pointerId]) {
+      TP[e.pointerId].x = e.clientX; TP[e.pointerId].y = e.clientY;
+      if (PINCH) {
+        if (TPn !== 2) return;
+        var k = Object.keys(TP), a = TP[k[0]], c = TP[k[1]], dd = Math.hypot(a.x - c.x, a.y - c.y) || 1, mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+        cam.x -= (mx - PINCH.mx) / cam.zoom; cam.y -= (my - PINCH.my) / cam.zoom;
+        camera.zoomBy(mx, my, dd / PINCH.d, vw, vh); camera.clamp(vw, vh);
+        PINCH.d = dd; PINCH.mx = mx; PINCH.my = my;
+        return;
+      }
+    }
     evTile(e);
     var d = S.drag;
     if (!d || d.id !== e.pointerId) return;
     d.x1 = clampT(ex, COLS); d.y1 = clampT(ey, ROWS);
     d.wx1 = S.hx * TS; d.wy1 = S.hy * TS;
-    if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > cfg.dragThreshold) d.moved = true;
-    if (d.touch && S.tool === 'select' && d.moved) {
+    if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > (d.touch ? cfg.touchSlop : cfg.dragThreshold)) d.moved = true;
+    if (d.touch && S.tool === 'select' && d.moved && !d.lp) {
+      clearTimeout(lpT);
       cam.x -= (e.clientX - d.lx) / cam.zoom; cam.y -= (e.clientY - d.ly) / cam.zoom;
       camera.clamp(vw, vh);
-    } else if (S.tool === 'select') d.active = d.moved;
+    } else if (S.tool === 'select') d.active = d.moved || d.lp;
     d.lx = e.clientX; d.ly = e.clientY;
   });
   cv.addEventListener('dblclick', function () {                   // select all of that kind on screen (batch orders)
     if (S.tool !== 'select') return;
     var z = cam.zoom; B.Select.same(S, cam.x / TS, cam.y / TS, (cam.x + vw / z) / TS, (cam.y + vh / z) / TS);
   });
+  function touchEnd(e) {
+    if (e.pointerType !== 'touch' || !TP[e.pointerId]) return false;
+    delete TP[e.pointerId]; TPn = Math.max(0, TPn - 1);
+    if (PINCH) { if (!TPn) PINCH = null; S.drag = null; S.tx = -1; S.ty = -1; return true; }
+    return false;
+  }
+  cv.addEventListener('pointercancel', function (e) { touchEnd(e); S.drag = null; clearTimeout(lpT); });
   cv.addEventListener('pointerup', function (e) {
+    clearTimeout(lpT);
+    if (touchEnd(e)) return;
     var d = S.drag;
     if (d && d.id === e.pointerId && e.button === 0) {
       evTile(e);
       d.x1 = clampT(ex, COLS); d.y1 = clampT(ey, ROWS);
       if (S.tool === 'select') {
-        if (d.touch && d.moved) { /* panned */ }
+        if (d.touch && d.moved && !d.lp) { /* panned */ }
         else if (d.moved) B.Select.rect(S, d.x0, d.y0, d.x1, d.y1, e.shiftKey);
+        else if (d.lp) { B.Select.point(S, S.hx, S.hy, false); B.Select.same(S, cam.x / TS, cam.y / TS, (cam.x + vw / cam.zoom) / TS, (cam.y + vh / cam.zoom) / TS); }
         else B.Select.point(S, S.hx, S.hy, e.shiftKey);
       } else {
         S.drag.active = true;
@@ -501,7 +558,7 @@
   var lastClock = '', lastRes = '', lastInfo = '', lastMsg = '';
   // ---- top bar groups: a popover under the bar with the breakdown; rows with a place jump there
   var HG = '', hpT = 0, elHP = document.createElement('div'); elHP.id = 'hpop'; elHP.className = 'box px'; document.body.appendChild(elHP);
-  elRes.addEventListener('click', function (e) { var c = e.target.closest('.chip'); if (!c) return; var g = c.getAttribute('data-g'); HG = HG === g ? '' : g; lastRes = ''; hpop(); });
+  elRes.addEventListener('click', function (e) { var c = e.target.closest('.chip'); if (!c) return; var g = c.getAttribute('data-g'); HG = HG === g ? '' : g; if (HG === 'money') B.seenMoney = 1; lastRes = ''; hpop(); });
   elHP.addEventListener('click', function (e) {
     var r = e.target.closest('[data-at]'); if (!r) return; var p = r.getAttribute('data-at').split(',');
     jump({ x: +p[0], y: +p[1], v: p[2] === 'v' ? +p[3] : 0, a: p[2] === 'a' ? +p[3] : 0 });
@@ -515,13 +572,20 @@
   function animI(a) { return img(url('a' + a.pal, function () { var fr = B.animalArt[a.pal] && B.animalArt[a.pal].side && B.animalArt[a.pal].side.stand; if (!fr || !YIc.complete) return null; var c = document.createElement('canvas'); c.width = fr[2]; c.height = fr[3]; c.getContext('2d').drawImage(YIc, fr[0], fr[1], fr[2], fr[3], 0, 0, fr[2], fr[3]); return c; }), 22); }
   function cropI(c) { return img(url('c' + c, function () { return B.FarmArt.thumb(c); }), 14); }
   function stI(k) { return ICO[k] ? '<span style="display:inline-flex;vertical-align:middle;margin-right:6px">' + ICO[k] + '</span>' : ''; }
+  // "Saan galing?" guide rows: where a resource comes from and where it goes (teach the economy in place)
+  function GUIDE(t, rows) { return '<h4>' + t + '</h4>' + rows.map(function (r) { return '<div class="gd"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join(''); }
+  function moneyGuide() {
+    var td = B.Store.today && B.Store.today.day === W.day ? B.Store.today : { wages: 0, tax: 0 }, M = cfg.money, K = cfg.kap;
+    return GUIDE('Barangay fund: saan galing?', [['+ Allotment', '₱' + K.ira + ' every morning'], ['+ Tax', 'set in Barangay › Tax (today ₱' + (td.tax || 0) + ')'], ['− Building', 'every Build order costs ₱'], ['+ Demolish', 'part of the cost comes back'], ['− Wages', 'paid per job done (today ₱' + Math.round(td.wages || 0) + ')'], ['− Seeds', 'bought from the naglalako']]) +
+      GUIDE('Family money: saan galing?', [['+ Wages', '₱' + M.wage.chop + '–' + M.wage.build + ' per job (gather, build, farm)'], ['+ Selling', 'spare gulay + bigas sell to the truck'], ['− Gastos', '₱' + M.gastos + '/person/day from day ' + M.gastosFrom], ['− Sari-sari', 'bigas, delata, noodles'], ['Tip', 'more jobs = more wages. Farm early so there is food to sell.']]);
+  }
   function hpop() {
     if (!HG || HG === 'money' || HG === 'morale') { elHP.style.display = HG === 'money' || HG === 'morale' ? 'block' : 'none'; }
     var h = '', st = W.stock, V = B.Villagers.list, k;
     function row(a, b, at) { return '<div class="hr"' + (at ? ' data-at="' + at + '"' : '') + '><span>' + a + '</span><b>' + b + '</b></div>'; }
     if (HG === 'pop') { h = '<h4>People</h4>' + V.map(function (v) { return row(faceI(v) + v.name, B.Villagers.label(v), v.x + ',' + v.y + ',v,' + v.id); }).join(''); }
     else if (HG === 'animals') { h = '<h4>Rescued animals</h4>' + B.Animals.list.map(function (a) { return row(animI(a) + a.name + ' <small>' + a.kind + '</small>', 'day ' + (a.born || 1), a.x + ',' + a.y + ',a,' + a.id); }).join(''); }
-    else if (HG === 'mat') { h = '<h4>Materials</h4>' + row(stI('wood') + 'Wood', st.wood || 0) + row(stI('stone') + 'Stone', st.stone || 0) + row(stI('bamboo') + 'Bamboo', st.bamboo || 0) + row(stI('soil') + 'Lupa (soil)', st.soil || 0); }
+    else if (HG === 'mat') { h = '<h4>Materials</h4>' + row(stI('wood') + 'Wood', st.wood || 0) + row(stI('stone') + 'Stone', st.stone || 0) + row(stI('bamboo') + 'Bamboo', st.bamboo || 0) + row(stI('soil') + 'Lupa (soil)', st.soil || 0) + GUIDE('Saan galing?', [['Wood', 'Orders › Gather on trees'], ['Bamboo', 'Orders › Gather on kawayan'], ['Stone', 'Orders › Gather on rocks'], ['Lupa', 'Earthworks › Hukay (dig)'], ['Used by', 'walls, floors, furniture, bridges']]); }
     else if (HG === 'food') {
       var dd = B.Cook.days();
       h = '<h4>Food · ' + dd.toFixed(1) + ' days for ' + V.length + ' people</h4><h4>Cooked</h4>' + (B.Cook.pots.length ? B.Cook.pots.map(function (p) { return row(stI('food') + B.recipes[p.r].name + (p.fam ? ' · ' + B.House.name(p.fam) : ''), p.n + ' · spoils in ' + Math.max(0, Math.round((p.until - W.time) / (cfg.daySec / 24))) + 'h'); }).join('') : row('Nothing cooked', '—')) +
@@ -531,10 +595,11 @@
         '<h4>' + (B.House.list.length ? 'Barangay stock' : 'Ingredients') + '</h4>' + row(stI('bigas') + 'Bigas', st.bigas || 0) + row(stI('gulay') + 'Gulay', st.gulay || 0) + row(stI('food') + 'Raw food (fruit)', st.food || 0) +
         '<h4>Rice on the way</h4>' + row(stI('palay') + 'Palay bundles (to thresh)', B.House.total('palay')) + row(stI('tuyo') + 'Drying on bilaran', W.objs.reduce(function (a, o) { return a + (o.type === 'bilaran' ? o.load || 0 : 0); }, 0)) + row(stI('tuyo') + 'Dry palay (to pound)', B.House.total('tuyo'));
       var F = B.Farm, any = 0; for (k in F.store) if (F.store[k]) { if (!any) h += '<h4>Harvested so far</h4>'; any = 1; h += row(cropI(k) + B.crops[k].name, F.store[k]); }
+      h += GUIDE('Saan galing?', [['Fruit', 'Orders › Gather on mango, niyog, saging'], ['Gulay', 'Kama bed + Orders › Tanim'], ['Bigas', 'Palay › hampasan › bilaran › lusong, or the sari-sari / truck'], ['Seeds', 'kept from harvest, or bought from the naglalako (fund)'], ['Cooked', 'needs a kalan; spoils after a while']]);
       h += '<h4>Seeds</h4>' + B.cropOrder.filter(function (c) { return F.seeds[c]; }).map(function (c) { return row(cropI(c) + B.crops[c].name, F.seeds[c]); }).join('');
     } else if (HG === 'money') h = '<h4>Budget</h4>' + row(stI('money') + 'Barangay funds', '₱' + Math.round(W.budget).toLocaleString()) +
       (B.House.list.length ? '<h4>Family money</h4>' + B.House.list.map(function (q) { return row(q.name, '₱' + Math.floor(q.money)); }).join('') : '') +
-      '<h4>Supplier truck</h4>' + row('Next visit', B.Store.on ? 'here now' : 'day ' + (B.Store.next + 1));
+      '<h4>Supplier truck</h4>' + row('Next visit', B.Store.on ? 'here now' : 'day ' + (B.Store.next + 1)) + moneyGuide();
     else if (HG === 'morale') h = '<h4>Morale</h4>' + V.slice().sort(function (a, b) { return a.mood - b.mood; }).map(function (v) { return row(faceI(v) + v.name, Math.round(v.mood * 100) + '%', v.x + ',' + v.y + ',v,' + v.id); }).join('');
     elHP.innerHTML = h; elHP.style.display = HG ? 'block' : 'none';
     var c = elRes.querySelector('.chip[data-g="' + HG + '"]');
@@ -599,7 +664,7 @@
     B.Panel.update(S);
     frames++; fpsT += dt;
     if (fpsT >= 0.5) { S.fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; zoomFloor(0.5); B.gfxTick(0.5, S.fps); }
-    hud(); if (B.Tut) B.Tut.tick(dt); if (B.Party && S.speed) B.Party.tick(dt * S.speed);
+    hud(); actTick(); if (B.Tut) B.Tut.tick(dt); if (B.Party && S.speed) B.Party.tick(dt * S.speed);
     requestAnimationFrame(frame);
   }
 

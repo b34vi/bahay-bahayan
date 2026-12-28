@@ -47,7 +47,7 @@ BRGY.cfg = {
   zoomSmooth: 30,
   startX: 26,
   startY: 24,
-  dragThreshold: 6,
+  dragThreshold: 6, touchSlop: 12, longPress: 420,
   villagerCount: 10,
   walkSpeed: 3,
   homeCap: 3,
