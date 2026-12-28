@@ -22,10 +22,62 @@
       });
     });
   }
-  L.list = function () { return run(['meta'], 'readonly', function (t) { return t.objectStore('meta').getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.ts - x.ts; }); }); };
-  function getData(id) { return run(['data'], 'readonly', function (t) { return t.objectStore('data').get(id); }).then(function (r) { return r && r.d; }); }
-  function put(meta, d) { return run(['meta', 'data'], 'readwrite', function (t) { t.objectStore('meta').put(meta); t.objectStore('data').put({ id: meta.id, d: d }); }); }
-  function del(id) { return run(['meta', 'data'], 'readwrite', function (t) { t.objectStore('meta').delete(id); t.objectStore('data').delete(id); }); }
+  function localList() { return run(['meta'], 'readonly', function (t) { return t.objectStore('meta').getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.ts - x.ts; }); }); }
+  function localGet(id) { return run(['data'], 'readonly', function (t) { return t.objectStore('data').get(id); }).then(function (r) { return r && r.d; }); }
+  function localPut(meta, d) { return run(['meta', 'data'], 'readwrite', function (t) { t.objectStore('meta').put(meta); t.objectStore('data').put({ id: meta.id, d: d }); }); }
+  function localDel(id) { return run(['meta', 'data'], 'readwrite', function (t) { t.objectStore('meta').delete(id); t.objectStore('data').delete(id); }); }
+  // ---- MP2 online saves (functions/api). The browser keeps only the player code; saves live in D1, gzipped.
+  // Browser (IndexedDB) saves from before MP2 are uploaded once, then left alone.
+  var PK = 'brgy.player', MIG = 'brgy.migrated', ready = null;
+  L.code = function () { try { return localStorage.getItem(PK) || ''; } catch (e) { return ''; } };
+  function api(path, opt) {
+    opt = opt || {}; opt.headers = { 'x-player': L.code(), 'content-type': 'application/json' };
+    return fetch('/api/' + path, opt).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }
+  function b64(buf) { var s = '', a = new Uint8Array(buf), i; for (i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+  function zip(o) { return new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(b64); }
+  function unzip(t) {
+    var bin = atob(t), a = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse);
+  }
+  function ensure() {
+    if (ready) return ready;
+    ready = (L.code() ? Promise.resolve() : api('player', { method: 'POST' }).then(function (r) { localStorage.setItem(PK, r.code); }))
+      .then(function () {
+        if (localStorage.getItem(MIG)) return;
+        return localList().catch(function () { return []; }).then(function (a) {
+          return a.reduce(function (pr, m) { return pr.then(function () { return localGet(m.id).then(function (d) { if (d) return put(m, d); }); }); }, Promise.resolve());
+        }).then(function () { localStorage.setItem(MIG, '1'); });
+      });
+    ready.catch(function () { ready = null; });
+    return ready;
+  }
+  // safety net: if the save server can't be reached, keep playing on this browser's storage (and say so once)
+  var OFF = false;
+  function offline() { if (!OFF) { OFF = true; setTimeout(function () { B.notify('Save server unreachable: saving in this browser for now.', null, 'warn', 8); }, 2000); } }
+  L.list = function () { if (OFF) return localList(); return ensure().then(function () { return api('saves'); }).catch(function (e) { if (/HTTP 5|fetch|Failed|Server/.test(e.message)) { offline(); return localList(); } throw e; }); };
+  function getData(id) { if (OFF) return localGet(id); return ensure().then(function () { return api('save/' + encodeURIComponent(id)); }).then(function (r) { return unzip(r.data); }); }
+  function put(meta, d) { if (OFF) return localPut(meta, d); return zip(d).then(function (z) { return api('save/' + encodeURIComponent(meta.id), { method: 'PUT', body: JSON.stringify({ meta: meta, data: z }) }); }).then(function (r) { if (r.visit) meta.visit = r.visit; return r; }); }
+  function del(id) { if (OFF) return localDel(id); return api('save/' + encodeURIComponent(id), { method: 'DELETE' }); }
+  // player code: shown so it can be kept; pasting another device's code switches to that player's saves
+  function codeDialog() {
+    ensure().then(function () {
+      var nc = prompt('Your player code. Keep it secret: anyone with it can open your saves.\nTo use saves from another device, paste that device\'s code here.', L.code());
+      if (!nc || nc.trim().toUpperCase() === L.code()) return;
+      var old = L.code(); localStorage.setItem(PK, nc.trim().toUpperCase());
+      api('player').then(function () { render(); }, function () { localStorage.setItem(PK, old); alert('That code was not found.'); });
+    }, function () { alert('Could not reach the save server. Check the internet connection.'); });
+  }
+  // visit a friend's barangay by its 6-letter code: view only, nothing is saved
+  function visit() {
+    var c = prompt('Friend\'s barangay code (6 letters, shown on their Load page):'); if (!c) return;
+    api('visit/' + encodeURIComponent(c.trim().toUpperCase())).then(function (r) {
+      return unzip(r.data).then(function (d) {
+        L.visit = r.name; play({ id: '', name: r.name, mode: r.mode, visit: true }, d);
+        setTimeout(function () { B.notify('Visiting ' + r.name + ' (view only). Nothing you change here is saved. ≡ › Main menu to leave.', null, 'info', undefined, false, true); }, 1500);
+      });
+    }, function (e) { alert(e.message || 'Not found.'); });
+  }
   function newId() { return 's' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
   function metaNow(m) {
     return { id: m.id, name: m.name, mode: m.mode || 'sandbox', map: W.map ? W.map.name : 'Classic', day: W.day, pop: B.Villagers.list.length, ts: Date.now() };
@@ -34,13 +86,13 @@
   // ---- save / load
   L.saved = 0;
   L.saveNow = function (quiet) {
-    if (L.on || !L.cur) return Promise.resolve();
+    if (L.on || !L.cur || L.cur.visit) return Promise.resolve();
     var m = metaNow(L.cur); L.cur = m;
     return put(m, B.snapshot()).then(function () { L.saved = Date.now(); if (!quiet) B.notify('Saved: ' + m.name, null, 'good', 2.5, true); },
-      function () { B.notify('Save failed (browser storage full or blocked). Export a file from the menu instead.', null, 'warn', 6); });
+      function () { B.notify('Could not save online (no internet?). It will try again in a minute.', null, 'warn', 6); });
   };
   function play(meta, d) {
-    L.cur = meta; cfg.mode = meta.mode;
+    L.cur = meta; cfg.mode = meta.mode; if (!meta.visit) L.visit = '';
     if (d) B.loadGame(d); else B.newGame(meta.mapId);
     if (!d) delete meta.mapId;
     loading(false, function () { close(); L.saveNow(true); });
@@ -163,9 +215,9 @@
         card.innerHTML = (c ? btn('cont:' + c.id, 'Continue', esc(c.name) + ' · Day ' + c.day, 'main', 'cont') : '') +
           btn('new', 'New game', 'Sandbox · Barangay soon', c ? '' : 'main', 'new') +
           btn('load', 'Load', a.length ? a.length + ' saved barangay' + (a.length > 1 ? 's' : '') : 'No saves yet', '', 'load') +
-          btn('join', 'Join a friend', 'Online play · coming soon', 'off', 'join') +
-          '<div class="lrow">' + btn('set', 'Settings', '', '', 'set') + btn('cred', 'Credits', '', '', 'cred') + '</div>';
-      });
+          btn('join', 'Visit a friend', 'Look around their barangay · view only', '', 'join') +
+          '<div class="lrow">' + btn('set', 'Settings', '', '', 'set') + btn('code', 'Player code', '', '', 'set') + btn('cred', 'Credits', '', '', 'cred') + '</div>';
+      }, function () { card.innerHTML = '<p class="mu">Can\'t reach the save server. Check the internet, then try again.</p>' + btn('home', 'Try again', '', 'main', 'cont'); });
       return;
     }
     if (page === 'new') {
@@ -186,7 +238,7 @@
       L.list().then(function (a) {
         var s = el.querySelector('.lslots'); if (!s) return;
         s.innerHTML = a.length ? a.map(function (m) {
-          return '<div class="lslot"><button class="tb lsl" data-a="slot:' + m.id + '"><b>' + esc(m.name) + '</b><small>' + esc(m.map) + ' · Day ' + m.day + ' · ' + m.pop + ' people · ' + when(m.ts) + '</small></button>' +
+          return '<div class="lslot"><button class="tb lsl" data-a="slot:' + m.id + '"><b>' + esc(m.name) + '</b><small>' + esc(m.map) + ' · Day ' + m.day + ' · ' + m.pop + ' people · ' + when(m.ts) + (m.visit ? ' · visit code ' + m.visit : '') + '</small></button>' +
             '<button class="tb lsm" data-a="ren:' + m.id + '" title="Rename">✎</button><button class="tb lsm" data-a="exp:' + m.id + '" title="Export to a file">⤓</button><button class="tb lsm" data-a="del:' + m.id + '" title="Delete">✕</button></div>';
         }).join('') : '<p class="mu">No saves yet. Start a new game, or import a save file.</p>';
       });
@@ -219,6 +271,8 @@
     else if (k[0] === 'import') el.querySelector('#lfile').click();
     else if (k[0] === 'set') B.toggleMenu();
     else if (k[0] === 'cred') B.openCredits();
+    else if (k[0] === 'code') codeDialog();
+    else if (k[0] === 'join') visit();
   }
   function build() {
     el = document.createElement('div'); el.id = 'landing';

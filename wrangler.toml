@@ -1,0 +1,9 @@
+# Cloudflare Pages config (git deploys read this). D1 holds the online saves (MP2).
+name = "bahay-bahayan"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bahay-saves"
+database_id = "9fbbe701-d7d4-4485-8aa5-2ce0eb502f56"
