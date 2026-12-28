@@ -107,7 +107,7 @@
   function toastTick(dt) { for (var i = TOASTS.length - 1; i >= 0; i--) { var t = TOASTS[i]; if (!t.sticky && (t.t -= dt) < 0) drop(t); } }
 
   // ---- HUD: bottom bar (Select | Build | Orders | People | Barangay) + one drawer per mode
-  var MODES = [['select', 'Q'], ['build', 'B'], ['orders', 'O'], ['find', ''], ['people', 'P'], ['barangay', 'I']];
+  var MODES = [['select', 'Q'], ['build', 'B'], ['orders', 'O'], ['people', 'P'], ['barangay', 'I']];
   var DRAW = { build: document.getElementById('dbuild'), orders: document.getElementById('dorders'), people: document.getElementById('dpeople'), barangay: document.getElementById('dbrgy'), find: document.getElementById('dfind') };
   // Build = things villagers construct or reshape; Orders = instructions on what already exists
   var STRUCT = [['room', 'Z'], ['wall', 'E'], ['floor', 'F'], ['door', 'G'], ['window', 'T'], ['bridge', 'Y'], ['stones', 'L']];
@@ -186,6 +186,10 @@
       b.onclick = function () { setMode(mode === m[0] && m[0] !== 'select' ? 'select' : m[0]); };
       modeBtns[m[0]] = b;
     });
+    var fb = document.getElementById('findbtn') || mk('button', 'box px', '🔍<span>' + T('find') + '</span>', document.body);   // QA: Find is a corner tool, not a menu tab
+    fb.id = 'findbtn'; fb.title = 'Find materials on the map';
+    fb.onclick = function () { setMode(mode === 'find' ? 'select' : 'find'); };
+    modeBtns.find = fb;
   }
   // touch action strip: the keyboard-only actions (R, N, M, Esc) as buttons; shown only on touch screens
   var ACT = null, actKey = '';
@@ -225,12 +229,16 @@
     MP.style.display = 'flex'; MP.style.left = Math.max(8, Math.min(innerWidth - MP.offsetWidth - 8, r.left)) + 'px'; MP.style.top = (r.top - MP.offsetHeight - 8) + 'px';
   }
   B.matPick = matPick;
+  var BQ = '';
   function buildDrawer() {
     var d = DRAW.build, tabs, row, strip, info, list;
     d.innerHTML = ''; cards = {};
     var tw = mk('div', 'tabsw', null, d), tl = mk('button', 'arrow tb', '‹', tw);
     tabs = mk('div', 'tabs', null, tw);
     var tr = mk('button', 'arrow tb', '›', tw), tcur = null;
+    var srch = mk('input', 'bsearch', null, tw); srch.placeholder = '🔍 Search'; srch.value = BQ;   // QA: search the build menu
+    srch.oninput = function () { BQ = srch.value; buildDrawer(); var e2 = DRAW.build.querySelector('.bsearch'); e2.focus(); e2.setSelectionRange(BQ.length, BQ.length); };
+    srch.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Escape') { BQ = ''; buildDrawer(); } };
     tl.onclick = function () { tabs.scrollBy({ left: -160, behavior: 'smooth' }); };
     tr.onclick = function () { tabs.scrollBy({ left: 160, behavior: 'smooth' }); };
     TABS.forEach(function (t) {
@@ -246,17 +254,25 @@
     la.onclick = function () { strip.scrollBy({ left: -240, behavior: 'smooth' }); };
     ra.onclick = function () { strip.scrollBy({ left: 240, behavior: 'smooth' }); };
     var t = TABS.filter(function (q) { return q[0] === tab; })[0];
-    if (!t[1] || t[1] === 'EARTH') {
-      (t[1] ? EARTH : STRUCT).forEach(function (st) {
+    var bq = BQ.trim().toLowerCase();
+    if (bq) {   // search: matching structures, earthworks and objects from every tab
+      var hit = function (n) { return String(n).toLowerCase().indexOf(bq) >= 0; };
+      t = ['search', null]; var SL = STRUCT.concat(EARTH).filter(function (st) { return hit(T(st[0])) || hit(st[0]); }), OL = [];
+      TABS.forEach(function (q) { if (Array.isArray(q[1])) q[1].forEach(function (k) { if (B.objects[k] && (hit(B.objects[k].name) || hit(k)) && OL.indexOf(k) < 0) OL.push(k); }); });
+      t[2] = SL; t[1] = OL;
+      if (!SL.length && !OL.length) mk('div', 'dempty', 'Nothing called "' + BQ.replace(/</g, '') + '"', strip);
+    }
+    if (t[2] || !t[1] || t[1] === 'EARTH') {
+      (t[2] || (t[1] ? EARTH : STRUCT)).forEach(function (st) {
         var c = mk('button', 'card tb', '<div class="th">' + (PIC[st[0]] != null ? '<span class="pic24" style="background-position:-' + PIC[st[0]] * 48 + 'px 0"></span>' : '<span class="ic">' + ICON[st[0]] + '</span>') + '</div><b>' + T(st[0]) + '</b><i class="hk">' + st[1] + '</i>', strip);
         c.onclick = function () { used(st[0], c); setTool(st[0]); }; cards[st[0]] = c; newTag(c, st[0]);
+        if (st[0] === 'wall' || st[0] === 'window') {   // QA: material is a skin of the object, picked on its own card
+          var mt = mk('span', 'mtag skin', WMAT[W.buildMat][1] + ' ' + WMAT[W.buildMat][0] + ' ▾', c); mt.title = T('material');
+          mt.onclick = function (e) { e.stopPropagation(); used(st[0], c); setTool(st[0]); matPick(mt); };
+        }
       });
     }
-    if (!t[1]) {
-      var mc = mk('button', 'card tb', '<div class="th"><span class="ic">' + WMAT[W.buildMat][1] + '</span></div><b>' + WMAT[W.buildMat][0] + '</b><i>' + T('material') + '</i><span class="mtag">▾</span>', strip);
-      mc.title = T('material');
-      mc.onclick = function () { matPick(mc); };
-    } else if (Array.isArray(t[1])) {
+    if (Array.isArray(t[1])) {
       t[1].forEach(function (k) {
         var d0 = B.objects[k]; if (!d0) return;
         var c = mk('button', 'card tb', null, strip), th = mk('div', 'th', null, c), cv2 = thumb(k);
