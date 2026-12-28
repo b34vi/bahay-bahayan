@@ -3,7 +3,7 @@
   var PA = B.Paint, P = cfg.pal, CH = PA.CH, SP = B.Sprites, KS = TS / B.atlas.ppt, hash = PA.hash, OS = B.objSprite, VSP = B.vsprite, VA = B.vart;
   var ORDER = [];
   var PV = [0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 7, 8], PL = { d: null, k: 1, x: 0, y: 0 }, AL = null, DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  var PREV = ['rgba(255,60,50,0.5)', 'rgba(80,255,120,0.4)', 'rgba(200,200,200,0.28)'];
+  var PREV = ['rgba(255,60,50,0.5)', 'rgba(80,255,120,0.4)', 'rgba(200,200,200,0.28)', 'rgba(255,170,40,0.5)'];   // 3 = placeable but can't afford
 
   var VC = B.Vec, ART = B.art, KV = TS / VC.PPT, WORKROOM = {};
   function useCount(S) {
@@ -627,12 +627,15 @@
     drawPops(ctx); if (B.Party) B.Party.draw(ctx);
     drawMoves(ctx, anim);
     // tool preview
+    var SHORT = /NOT ENOUGH|not enough|Need ₱/.test(S.toolTag || '');
     if (S.tool !== 'select') {
       tiles.fill(S);
       for (k = 0; k < tiles.count; k++) {
         if ((S.tool === 'obj' || S.tool === 'move') && tiles.PK[k] === 1) continue; // green tint washed out the object preview
-        ctx.fillStyle = PREV[tiles.PK[k]];
+        ctx.fillStyle = PREV[tiles.PK[k] === 1 && SHORT ? 3 : tiles.PK[k]];
         ctx.fillRect(tiles.PX[k] * TS, tiles.PY[k] * TS, TS, TS);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1 / zoom;               // per-tile grid (QA)
+        ctx.strokeRect(tiles.PX[k] * TS + 0.5, tiles.PY[k] * TS + 0.5, TS - 1, TS - 1);
       }
       if ((S.tool === 'obj' || S.tool === 'move') && tiles.count) { // faint object plus footprint outline, so facing and size show before placing
         var gh = tiles.ghost;
@@ -665,6 +668,14 @@
       for (fj = 0; fj < S.findC.l.length; fj++) { fb = W.resBox(S.findC.l[fj]); ctx.fillRect(fb[0] * TS, fb[1] * TS, fb[2] * TS, fb[3] * TS); ctx.strokeRect(fb[0] * TS, fb[1] * TS, fb[2] * TS, fb[3] * TS); }
     }
     PA.grain(ctx, vw, vh, dpr, cam.x, cam.y, zoom);
+    if (S.tool !== 'select' && S.toolTag && S.tx >= 0) {     // cost / shortage tag beside the cursor (QA: was far away, bottom right)
+      ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var tt = S.toolTag, tx = ((S.hx + 0.6) * TS - cam.x) * zoom + 14, tyy = ((S.hy) * TS - cam.y) * zoom - 30;
+      ctx.font = '12px ' + (cfg.paint.sans || 'sans-serif'); var tw = ctx.measureText(tt).width + 16;
+      tx = Math.min(tx, vw - tw - 8); tyy = Math.max(8, tyy);
+      ctx.fillStyle = SHORT ? 'rgba(200,110,20,0.95)' : /blocked|can't/i.test(tt) ? 'rgba(190,50,40,0.95)' : 'rgba(40,32,24,0.85)';
+      ctx.fillRect(tx, tyy, tw, 22); ctx.fillStyle = '#fff'; ctx.fillText(tt, tx + 8, tyy + 15); ctx.restore();
+    }
     // names: constant on-screen size at any zoom
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
@@ -687,8 +698,8 @@
       var lc = labelCanvas(vv.name, vv.sel); ctx.drawImage(lc, Math.round(sx - lc.width / 2), Math.round(sy - 12));
       if (vv.sel) {
         var lb = B.Villagers.label(vv);
-        ctx.font = '10px system-ui,sans-serif';
-        ctx.strokeText(lb, sx, sy + 12); ctx.fillStyle = '#e8f2e8'; ctx.fillText(lb, sx, sy + 12);
+        ctx.font = '11px system-ui,sans-serif'; var lbw = ctx.measureText(lb).width + 10;         // activity on a dark pill (QA: was unreadable)
+        ctx.fillStyle = 'rgba(30,24,18,0.82)'; ctx.fillRect(sx - lbw / 2, sy + 2, lbw, 15); ctx.fillStyle = '#fff4dc'; ctx.fillText(lb, sx, sy + 13);
       }
     }
   }

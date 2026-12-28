@@ -62,22 +62,40 @@
   // player code: shown so it can be kept; pasting another device's code switches to that player's saves
   function codeDialog() {
     ensure().then(function () {
-      var nc = prompt('Your player code. Keep it secret: anyone with it can open your saves.\nTo use saves from another device, paste that device\'s code here.', L.code());
-      if (!nc || nc.trim().toUpperCase() === L.code()) return;
-      var old = L.code(); localStorage.setItem(PK, nc.trim().toUpperCase());
-      api('player').then(function () { render(); }, function () { localStorage.setItem(PK, old); alert('That code was not found.'); });
-    }, function () { alert('Could not reach the save server. Check the internet connection.'); });
+      B.dlg({ title: 'Player code', text: 'Keep it secret: anyone with this code can open your saves. On another device, paste that device\'s code here to switch to its saves.', value: L.code(), select: true, max: 40, ok: 'Use this code' }).then(function (nc) {
+        if (!nc || nc.toUpperCase() === L.code()) return;
+        var old = L.code(); localStorage.setItem(PK, nc.toUpperCase());
+        api('player').then(function () { render(); }, function () { localStorage.setItem(PK, old); say('Code not found', 'No player has that code. Check it and try again.'); });
+      });
+    }, function () { say('Offline', 'Could not reach the save server. Check the internet connection.'); });
   }
   // visit a friend's barangay by its 6-letter code: view only, nothing is saved
   function visit() {
-    var c = prompt('Friend\'s barangay code (6 letters, shown on their Load page):'); if (!c) return;
+    B.dlg({ title: 'Visit a friend', text: 'Type their barangay code. They can find it on their Load page.', value: '', ph: 'e.g. KX7P2Q', max: 8, ok: 'Visit' }).then(function (c) { if (!c) return;
     api('visit/' + encodeURIComponent(c.trim().toUpperCase())).then(function (r) {
       return unzip(r.data).then(function (d) {
         L.visit = r.name; play({ id: '', name: r.name, mode: r.mode, visit: true }, d);
         setTimeout(function () { B.notify('Visiting ' + r.name + ' (view only). Nothing you change here is saved. ≡ › Main menu to leave.', null, 'info', undefined, false, true); }, 1500);
       });
-    }, function (e) { alert(e.message || 'Not found.'); });
+    }, function (e) { say('Not found', e.message || 'No barangay with that code.'); }); });
   }
+  // in-game dialog (replaces the browser's prompt/confirm/alert): returns a Promise of the typed text, true, or null
+  B.dlg = function (o) {
+    return new Promise(function (res) {
+      var bg = document.createElement('div'); bg.id = 'dlg';
+      bg.innerHTML = '<div class="box px dbox"><b>' + esc(o.title || '') + '</b>' + (o.text ? '<p>' + esc(o.text) + '</p>' : '') +
+        (o.value != null ? '<input class="dinp" maxlength="' + (o.max || 60) + '" value="' + esc(o.value) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>' : '') +
+        '<div class="dbtn">' + (o.cancel === false ? '' : '<button class="tb dno">' + esc(o.cancel || 'Cancel') + '</button>') + '<button class="tb dok">' + esc(o.ok || 'OK') + '</button></div></div>';
+      document.body.appendChild(bg);
+      var inp = bg.querySelector('.dinp');
+      function done(v) { bg.remove(); res(v); }
+      bg.querySelector('.dok').onclick = function () { done(inp ? inp.value.trim() || null : true); };
+      var no = bg.querySelector('.dno'); if (no) no.onclick = function () { done(null); };
+      bg.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') bg.querySelector('.dok').click(); if (e.key === 'Escape') done(null); };
+      setTimeout(function () { (inp || bg.querySelector('.dok')).focus(); if (inp && o.select) inp.select(); }, 30);
+    });
+  };
+  function say(t, x) { return B.dlg({ title: t, text: x, cancel: false }); }
   function newId() { return 's' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
   function metaNow(m) {
     return { id: m.id, name: m.name, mode: m.mode || 'sandbox', map: W.map ? W.map.name : 'Classic', day: W.day, pop: B.Villagers.list.length, ts: Date.now() };
@@ -100,7 +118,7 @@
   function loadSlot(id) {
     L.list().then(function (a) {
       var m = a.filter(function (q) { return q.id === id; })[0];
-      getData(id).then(function (d) { if (m && d) play(m, d); else alert('That save could not be read.'); });
+      getData(id).then(function (d) { if (m && d) play(m, d); else say('Could not open', 'That save could not be read.'); });
     });
   }
 
@@ -118,7 +136,7 @@
     var r = new FileReader();
     r.onload = function () {
       var o; try { o = JSON.parse(r.result); } catch (e) { o = null; }
-      if (!o || !o.brgy || !o.data || !o.data.w || !o.data.w.t) { alert('Not a Barangay save file.'); return; }
+      if (!o || !o.brgy || !o.data || !o.data.w || !o.data.w.t) { say('Wrong file', 'That is not a Bahay-Bahayan save file.'); return; }
       var m = Object.assign({}, o.meta || {}, { id: newId(), ts: Date.now() }); m.name = String(m.name || 'Imported barangay').slice(0, 40);
       put(m, o.data).then(function () { page = 'load'; render(); });
     };
@@ -258,13 +276,13 @@
       L.nm = '';
       play({ id: newId(), name: nm, mode: 'sandbox', mapId: id === '*' ? ids[Math.floor(Math.random() * ids.length)] : id }, null);
     }
-    else if (k[0] === 'del') { if (confirm('Delete this save? This cannot be undone.')) del(id).then(render); }
+    else if (k[0] === 'del') { B.dlg({ title: 'Delete this save?', text: 'This cannot be undone.', ok: 'Delete' }).then(function (y) { if (y) del(id).then(render); }); }
     else if (k[0] === 'ren') {
       L.list().then(function (a) {
         var m = a.filter(function (q) { return q.id === id; })[0]; if (!m) return;
-        var nm = prompt('Name', m.name); if (!nm) return;
-        m.name = nm.trim().slice(0, 40); getData(id).then(function (d) { put(m, d).then(render); });
-        if (L.cur && L.cur.id === id) L.cur.name = m.name;
+        B.dlg({ title: 'Rename', value: m.name, select: true, max: 40, ok: 'Save' }).then(function (nm) { if (!nm) return;
+          m.name = nm.slice(0, 40); getData(id).then(function (d) { put(m, d).then(render); });
+          if (L.cur && L.cur.id === id) L.cur.name = m.name; });
       });
     }
     else if (k[0] === 'exp') exportSlot(id);

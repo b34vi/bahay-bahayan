@@ -354,8 +354,8 @@
   // see-through trees: a tree fades smoothly to cfg.treeFade while a person (or the naglalako / driver) is behind it,
   // so you can see where people are. FA[j] = current alpha per resource, eased on the render clock.
   var FA = null, FAt = 0, FAdt = 0, PPL = [];
-  function behind(wx, wy, w, foot) {
-    for (var k = 0; k < PPL.length; k += 2) { var px = PPL[k], py = PPL[k + 1]; if (py < foot - 4 && py > wy + 10 && px > wx + 4 && px < wx + w - 4) return true; }
+  function behind(wx, wy, w, foot) {   // QA: any part of the body under the crown counts (body ~12 px wide, ~30 px tall)
+    for (var k = 0; k < PPL.length; k += 2) { var px = PPL[k], py = PPL[k + 1]; if (py < foot - 2 && py > wy - 4 && px > wx - 6 && px < wx + w + 6) return true; }
     return false;
   }
   function people() {

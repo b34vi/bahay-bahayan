@@ -10,6 +10,8 @@
     if (parent) parent.appendChild(e);
     return e;
   }
+  // label : value row (QA: the card was one block of text)
+  function kv(e, k, v) { var t = '<span>' + k + '</span><b>' + String(v).replace(/</g, '&lt;') + '</b>'; if (e.innerHTML !== t) e.innerHTML = t; }
   function btn(txt, fn, parent) { var b = el('button', 'pb', txt, parent); b.onclick = fn; return b; }
   function roomText(r) { return r ? (r.indoor ? r.role + ' (indoors) · ' + B.T('clean') + ' ' + Math.round((1 - (r.dirt || 0)) * 100) + '%' + (r.lin ? ' · ' + B.T('linis') + '!' : '') : 'Outdoors') : 'Outdoors'; }
 
@@ -31,12 +33,13 @@
       refs.kind = 'v';
       refs.title = el('div', 'pt', '', root);
       refs.act = el('div', 'pa', '', root);
-      refs.job = el('div', 'pr', '', root);
-      refs.home = el('div', 'pr', '', root);
-      refs.hh = el('div', 'pr', '', root);
-      refs.mood = el('div', 'pr', '', root);
+      refs.job = el('div', 'pr kv', '', root);
+      refs.home = el('div', 'pr kv', '', root);
+      refs.hh = el('div', 'pr kv', '', root); refs.hh2 = el('div', 'pr kv', '', root);
+      refs.mood = el('div', 'pr kv', '', root);
+      var bg = el('div', 'bgrid', '', root);
       for (i = 0; i < NK.length; i++) {
-        row = el('div', 'brow', '', root);
+        row = el('div', 'brow', '', bg);
         el('span', '', B.T(NK[i] === 'fun' ? 'fun_n' : NK[i]), row);
         var bar = el('div', 'bar', '', row), cells = [];
         for (k = 0; k < 10; k++) cells.push(el('i', '', '', bar));
@@ -136,14 +139,14 @@
       refs.title.textContent = v.name;
       refs.act.textContent = V.label(v);
       o = W.byId[v.job];
-      refs.job.textContent = 'Job: ' + (o ? (OB[o.type].jobLabel ? 'Tends ' + OB[o.type].jobLabel : 'Shopkeeper at ' + OB[o.type].name.toLowerCase()) : 'none (builds, chops, repairs)');
+      kv(refs.job, 'Job', o ? (OB[o.type].jobLabel ? 'Tends ' + OB[o.type].jobLabel : 'Shopkeeper, ' + OB[o.type].name.toLowerCase()) : 'Odd jobs');
       o = W.byId[v.home];
-      refs.home.textContent = 'Sleeps: ' + (o ? 'own bed' : 'on the ground (no bed)');
+      kv(refs.home, 'Sleeps', o ? 'Own bed' : 'On the ground');
       var hh = B.House.byId(v.fam);
-      refs.hh.textContent = hh ? hh.name + ' · ₱' + Math.floor(hh.money) + ' · cooked ' + B.Cook.servings(v.fam) + ' · pantry: bigas ' + (hh.pantry.bigas || 0) + ', gulay ' + (hh.pantry.gulay || 0) : '';
+      if (hh) { kv(refs.hh, 'Family', hh.name + ' · ₱' + Math.floor(hh.money)); kv(refs.hh2, 'Food', B.Cook.servings(v.fam) + ' cooked · bigas ' + (hh.pantry.bigas || 0) + ' · gulay ' + (hh.pantry.gulay || 0)); } else { refs.hh.textContent = ''; refs.hh2.textContent = ''; }
       var ML = { meal: 'Ate well', nokanin: 'Walang kanin', gutom: 'Gutom', family: 'Ate with family', shared: 'Neighbours shared food', ubos: 'Store sold out', walangpera: 'No money to buy', buwis: 'Barangay tax', walangsahod: 'Unpaid public work', relief: 'Got relief bigas', kapos: 'Kapos (short on gastos)', bago: 'New from the barangay' }, mls = [];
       if (v.ml) for (var mk in v.ml) mls.push((v.ml[mk][0] > 0 ? '+' : '') + Math.round(v.ml[mk][0] * 100) + ' ' + (ML[mk] || mk));
-      refs.mood.textContent = B.T('mood') + ' ' + pct(v.mood) + '%' + (mls.length ? ' · ' + mls.join(', ') : '');
+      kv(refs.mood, B.T('mood'), pct(v.mood) + '%' + (mls.length ? ' · ' + mls.join(', ') : ''));
       var COL = { hunger: '#d9a23a', rest: '#5f93c4', fun: '#c9604e' };
       for (i = 0; i < NK.length; i++) {
         k = NK[i];

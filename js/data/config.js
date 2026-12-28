@@ -11,7 +11,7 @@ BRGY.cfg = {
   eatGround: 0.06,      // hunger filled per game second when eating with no kalan/table (L1 start)
   playtest: false,     // dev toggle (menu, localStorage brgy.playtest): 4 furnished households. Off = the real start below
   // L1 REAL START (Bea, Dec 28): one family of 4-5 (couple + lola + 1-2 kids), no house, after the storm. ASSUMED numbers.
-  start: { budget: 2000, money: 50, pantry: { bigas: 3, gulay: 2, food: 20 }, stock: { wood: 20, stone: 4, bamboo: 12, food: 0 } },
+  start: { budget: 3000, money: 50, pantry: { bigas: 3, gulay: 2, food: 20 }, stock: { wood: 20, stone: 4, bamboo: 12, food: 0 } },
   refund: 0.5,
   daySec: 720,   // 12 min a day at 1x, 3 min at 4x
   startPhase: 6.5 / 24,
@@ -63,7 +63,7 @@ BRGY.cfg = {
   alaga: { kid: 0.22, adult: 0.07, reach: 18, time: 5, fun: 0.15, bring: 0.25 },   // petting / playing with sanctuary animals, ASSUMED
   store: { start: { bigas: 10, delata: 6, noodle: 8, soda: 10, candy: 30 }, target: { bigas: 20, delata: 10, noodle: 12, soda: 12, candy: 40 },
     bigasLow: 2, reserve: 90, bigasBuy: 3, shopCool: 4, gulayKeep: 2, gulayPrice: 10, bigasKeep: 3, bigasPrice: 30, truckBigas: 48, everyDays: 2, hour: 9, wait: 3, walk: 1.6, fade: 1.2 },   // E3, ASSUMED
-  kap: { taxes: [0, 5, 10, 20], taxMood: -0.003, wages: [0, 1, 2], reliefKilos: 2, reliefMood: 0.06, cutMood: -0.05, ira: 120 },   // L4: ira = ₱/day allotment into the fund   // E4 kapitan tools, ASSUMED (taxMood per % of tax)
+  kap: { taxes: [0, 5, 10, 20], taxMood: -0.003, wages: [0, 1, 2], reliefKilos: 2, reliefMood: 0.06, cutMood: -0.05, ira: 300 },   // L4: ira = ₱/day allotment into the fund   // E4 kapitan tools, ASSUMED (taxMood per % of tax)
   money: { wage: { chop: 5, build: 6, repair: 5, terra: 6, farm: 6, rice: 6, sunog: 5, bury: 5, pulot: 3 }, oddJob: 8, gastos: 4, gastosFrom: 4, kaposMood: -0.04 },   // L4: gastos = ₱ per person per day (load, kuryente, school), leaves the barangay   // E3 barangay wages + paid bayanihan, ASSUMED
   drive: { speed: 3.2, look: 3, turnHold: 4, half: 2.4, dustEvery: 0.12, dustLife: 1.1, maxWalk: 30 },   // trucks on the road / baked trail (js/sim/drive.js)
   truck: { everyDays: 2, hour: 7, walk: 1.6, binTime: 2.5, fade: 1.2 },   // garbage truck parks at the map edge; kolektor walk speed tiles/s, ASSUMED
@@ -76,8 +76,8 @@ BRGY.cfg = {
   farm: { tillT: 6, plantT: 5, reapT: 5, growDays: 4, fillH: 1.5, flowFront: 0.4, shareH: 1, dryH: 20, wetMin: 0.4, dieDays: 2, palay: 2, startWl: 1, wadeSlow: 0.7, bedSlow: 0.85, bedReach: 8, peddlerDays: 2, peddlerStay: 3, peddlerWalk: 1.4, seedPrice: 15 }, // palayan, ASSUMED (times: game s per tile; hours/days: game time)
   tf: { digT: 6, fillT: 5, bridgeT: 6, stonesT: 4, digSoil: 4, fillSoil: 2, bridgeBamboo: 3, stonesStone: 2, trickle: 0.15, flowFront: 0.02, fillH: 0.5, deepK: 1.6, fadeDays: 2, mudSlow: 0.6, ditchSlow: 0.75, wadeSlow: 0.5 }, // terraforming, ASSUMED
   bankSearch: 6000, riverBath: 0.06,
-  river: { cap: 0.75, dirtyCap: 0.5, poopR: 4, sickChance: 0.3, watchR: 4, watchedCut: 0.1, shy: 0.02 }, // river wash vs CR, ASSUMED // no bath near water: walk to the nearest bank (BFS tiles) and wash there
-  waterReach: 6, sickBelow: 0.08, sickDays: 0.5, stinkBelow: 0.25, poopDays: 1.5, // hygiene, ASSUMED
+  river: { cap: 0.75, dirtyCap: 0.5, poopR: 4, sickChance: 0.08, watchR: 4, watchedCut: 0.1, shy: 0.02 }, // river wash vs CR, ASSUMED // no bath near water: walk to the nearest bank (BFS tiles) and wash there
+  waterReach: 6, sickBelow: 0.08, sickPerDay: 0.35, sickDays: 0.5, stinkBelow: 0.25, poopDays: 1.5, // hygiene, ASSUMED
   buyChance: 0.12, buyTime: 3.5, buyPrice: 20, sitChance: 0.15, // ASSUMED: a buy visit pays the store ₱20
   chopTime: 4,
   buildTime: 2.5,

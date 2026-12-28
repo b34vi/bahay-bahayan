@@ -935,8 +935,8 @@
       v.mood = sum / cnt - (v.sick > 0 ? 0.1 : 0);
       if (v.ml) for (var mk in v.ml) { if (v.ml[mk][1] < W.time) delete v.ml[mk]; else v.mood += v.ml[mk][0]; }   // moodlets (meals, walang kanin, family)
       v.mood = Math.max(0, Math.min(1, v.mood));
-      if (v.sick > 0) v.sick -= dt;
-      else if (v.n.hygiene < cfg.sickBelow && !isKid(v) || v.n.hygiene < cfg.sickBelow * 0.7) { v.sick = cfg.sickDays * cfg.daySec; if (B.notify) B.notify(v.name + ' got sick (hygiene too low)'); }
+      if (v.sick > 0) v.sick -= dt;   // filthy = a chance per day to fall sick (QA: was certain)
+      else if ((v.n.hygiene < cfg.sickBelow && !isKid(v) || v.n.hygiene < cfg.sickBelow * 0.7) && rnd() < cfg.sickPerDay * dt / cfg.daySec) { v.sick = cfg.sickDays * cfg.daySec; if (B.notify) B.notify(v.name + ' got sick (hygiene too low)'); }
       tile = Math.floor(v.y) * COLS + Math.floor(v.x);
       if (tile !== v.lastTile) {
         v.lastTile = tile; if (stepPoop(tile)) v.n.fun = Math.max(0, v.n.fun - 0.04);

@@ -63,7 +63,7 @@
   function toast(m) { B.notify(m, null, 'info', 2.5, true); }
   // notify(m, at, kind, sec, quiet, keep): at = {x, y} tile position or a getter returning one.
   // Important cards (problems, or keep) stay until ✕. Passing ones fade by themselves; longer text stays longer.
-  var elMore = document.createElement('div'); elMore.id = 'more'; var SHOW = 4;
+  var elMore = document.createElement('div'); elMore.id = 'more'; var SHOW = 3;
   var NLOG = [], logEl = null, logOn = false;
   function logRender() {
     if (!logEl) return; logEl.style.display = logOn ? 'block' : 'none'; if (!logOn) return;
@@ -450,7 +450,7 @@
     var ms = document.getElementById('mapsel');
     if (ms) ms.onchange = function () {
       var v = ms.value, name = ms.options[ms.selectedIndex].text; ms.value = '';
-      if (v && window.confirm('Start a new barangay' + (v === '*' ? ' on a random map' : ' on ' + name) + '? The current one is lost.')) newGame(v === '*' ? null : v);
+      if (v) B.dlg({ title: 'Start a new barangay?', text: (v === '*' ? 'On a random map' : 'On ' + name) + '. The current one is lost.', ok: 'Start' }).then(function (y) { if (y) newGame(v === '*' ? null : v); });
     };
   }
   B.onLang = function () { buildBar(); buildMenu(); setMode(mode); lastClock = lastRes = ''; B.Panel.reset(); };
@@ -486,7 +486,20 @@
   // a click/tap on a blueprint offers to cancel the whole batch it was laid out with
   function planPrompt() {
     if (S.tx < 0) return;
-    var i0 = S.ty * COLS + S.tx; if (!W.bp[i0]) return;
+    var i0 = S.ty * COLS + S.tx;
+    if (!W.bp[i0]) {                                            // a marked order (gather, dig, farm): offer to cancel the marked patch it belongs to
+      var kind = W.desig[i0] ? 'd' : B.Terra.order[i0] ? 't' : B.Farm.order[i0] ? 'f' : '';
+      if (!kind) return;
+      var val = kind === 'd' ? 1 : kind === 't' ? B.Terra.order[i0] : B.Farm.order[i0];
+      var get = function (j) { return kind === 'd' ? (W.desig[j] ? 1 : 0) : kind === 't' ? B.Terra.order[j] : B.Farm.order[j]; };
+      var seen = {}, q = [i0], patch = [], j, x, y; seen[i0] = 1;
+      while (q.length && patch.length < 2000) { j = q.pop(); patch.push(j); x = j % COLS; y = (j / COLS) | 0;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dd) { var nx = x + dd[0], ny = y + dd[1], nj = ny * COLS + nx; if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && !seen[nj] && get(nj) === val) { seen[nj] = 1; q.push(nj); } }); }
+      var fo = function () { patch.forEach(function (k) { var px = k % COLS, py = (k / COLS) | 0; if (kind === 'd') W.desig[k] = 0; else if (kind === 't') B.Terra.cancelRect(px, py, px, py); else B.Farm.cancelRect(px, py, px, py); }); toast('Order cancelled (' + patch.length + ' tiles)'); return null; };
+      fo.label = 'Cancel order';
+      B.notify('Marked order here (' + patch.length + ' tile' + (patch.length > 1 ? 's' : '') + ').', fo, 'info', 6);
+      return;
+    }
     var n = W.planGroup(i0).length;
     var fn = function () { if (!W.bp[i0]) return null; var c = W.cancelGroup(i0); toast('Plan cancelled (' + c + ' tiles), refunded'); return null; };
     fn.label = 'Cancel plan';
@@ -721,7 +734,7 @@
     if (mode === 'people' && (S.anim * 2 | 0) !== hud.pt) { hud.pt = S.anim * 2 | 0; refreshPeople(); }
     if (mode === 'barangay') refreshBrgy();
     var info = '';
-    if (S.tool !== 'select') { B.Tools.fill(S); info = B.Tools.summary(S); }
+    if (S.tool !== 'select') { B.Tools.fill(S); S.toolTag = B.Tools.summary(S); info = ''; }   // shown beside the cursor (draw.js)
     else if (S.tx >= 0) {
       var vv = B.Villagers.near(S.hx, S.hy, 0.7);
       var an = !vv && B.Animals.near(S.hx, S.hy, 0.6);

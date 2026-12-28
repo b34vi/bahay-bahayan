@@ -186,6 +186,10 @@
       else if (t >= 8) B.Terra.orderTile(t - 7, PX[i], PY[i]);
       n++;
     }
+    if (n) {                                                    // QA: say what the drag just marked (the map shows the hatch)
+      var VB = { chop: 'marked to gather', harvest: 'marked to harvest', dig: 'marked to dig', canal: 'marked for a kanal', fillt: 'marked to fill', till: 'marked for palayan', bed: 'marked for kama', plant: 'marked to plant', reap: 'marked to harvest', bridge: 'marked for a tulay', stones: 'marked for stepping stones' };
+      toast(n + ' tile' + (n > 1 ? 's' : '') + ' ' + (VB[S.tool] || 'planned to build'));
+    }
     if (n && (S.tool === 'dig' || S.tool === 'canal')) {
       var cut = B.Terra.cutOff();
       if (cut.length && B.notify) B.notify('Careful: once this fills with water, ' + cut.slice(0, 3).join(', ') + (cut.length > 3 ? ' +' + (cut.length - 3) : '') + ' will be cut off. Add a tulay or stones.');

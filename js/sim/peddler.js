@@ -59,7 +59,11 @@
   }
   PD.tick = function (dt) {
     if (!PD.on) {
-      if (W.time >= PD.next) { PD.next = W.time + FC.peddlerDays * cfg.daySec * (0.7 + Math.random() * 0.6); start(); }
+      if (W.time >= PD.next) {
+        var hr = B.Day.hour();
+        if (hr < 7 || hr > 16) PD.next = W.time + ((hr < 7 ? 7 : 31) - hr + Math.random() * 3) / 24 * cfg.daySec;   // QA: only comes 7:00-16:00, never at 2 am
+        else { PD.next = W.time + FC.peddlerDays * cfg.daySec * (0.7 + Math.random() * 0.6); start(); }
+      }
       return;
     }
     var c = PD.c, stayT = FC.peddlerStay * cfg.daySec / 24 / Math.max(1, c.stops.length);
