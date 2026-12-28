@@ -33,7 +33,7 @@
   ];
 
   var T = { on: false, done: {}, hide: false }, el = null, last = '', acc = 0;
-  T.start = function () { T.on = true; T.done = {}; T.hide = false; last = ''; };
+  T.start = function () { T.on = true; T.done = {}; T.hide = innerWidth < 600; last = ''; };   // phone: starts folded
   T.reset = function () { T.on = false; T.done = {}; T.hide = false; last = ''; };
   T.save = function () { return T.on ? { d: Object.keys(T.done), h: T.hide ? 1 : 0 } : null; };
   T.load = function (d) { T.reset(); if (!d) return; T.on = true; T.hide = !!d.h; (d.d || []).forEach(function (k) { T.done[k] = 1; }); };

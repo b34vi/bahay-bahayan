@@ -215,6 +215,27 @@ body.touch #fps{display:none}body.landing #act{display:none!important}body.touch
 #dfind .fc{display:flex;flex-direction:column;align-items:center;min-width:76px}#dfind .fc b{font-weight:normal}#dfind .fc small{color:var(--muted)}#dfind .fgo{margin-top:6px;padding:8px 12px;background:rgba(160,112,52,.25)}
 #nlog{position:fixed;top:68px;right:16px;z-index:65;display:none;width:min(380px,92vw);max-height:60vh;overflow:auto;padding:8px 10px;font-size:12px}#nlog .hr{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(0,0,0,.12)}#nlog .hr b{flex:none;font-weight:normal;color:var(--muted)}body.touch #nlog{font-size:13px}
 body.landing #logbtn,body.landing #nlog{display:none!important}
+
+/* phone (portrait, < 600px): top bar wraps into two rows, bottom bar scrolls, panels go full width */
+@media (max-width:600px){
+#top{top:calc(6px + env(safe-area-inset-top));left:6px;right:6px;flex-wrap:wrap;gap:6px}
+#clock{padding:6px 8px;gap:6px}#clock b{font-size:13px}#clock small{font-size:10px}
+#speed button{padding:4px 5px;font-size:12px}
+#logbtn{padding:6px 9px;font-size:0}#logbtn::before{content:'☰';font-size:15px}#menubtn{padding:6px 10px}#clock svg{width:14px;height:14px}#speed{gap:1px}
+#res{position:static;transform:none;order:5;width:100%;box-sizing:border-box;padding:6px 8px;gap:10px;overflow-x:auto;scrollbar-width:none;font-size:12px;white-space:nowrap}#res::-webkit-scrollbar{display:none}
+body.touch #res .chip{padding:6px 4px}
+#bar{left:6px;right:6px;transform:none;bottom:calc(6px + env(safe-area-inset-bottom));overflow-x:auto;scrollbar-width:none;padding:6px}#bar::-webkit-scrollbar{display:none}
+#bar button{flex:none;padding:8px 10px;font-size:13px}
+.drawer{left:6px;right:6px;transform:none;width:auto!important;bottom:calc(66px + env(safe-area-inset-bottom));max-height:46vh;overflow-y:auto;padding:8px}
+#tut{top:116px;left:6px;width:min(250px,70vw);font-size:12px;padding:6px 8px}
+#stack{top:166px;right:6px;left:6px;width:auto;align-items:stretch}
+.toast{font-size:12px}
+#hpop{left:6px!important;right:6px;width:auto;max-height:55vh}
+#nlog{top:112px;right:6px;left:6px;width:auto}
+#act{top:116px;bottom:auto;right:6px;flex-direction:row;max-width:calc(100vw - 270px);flex-wrap:wrap;justify-content:flex-end}#act button{min-height:36px;padding:4px 8px;font-size:12px}
+#mpick{left:6px!important;right:6px;flex-wrap:wrap}
+#panel{left:6px!important;right:6px!important;width:auto!important;bottom:calc(66px + env(safe-area-inset-bottom));max-height:40vh;overflow-y:auto}
+}
 </style>
 </head>
 <body>
