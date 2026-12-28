@@ -175,7 +175,7 @@
     if (c.wait > 0) { c.wait -= dt; c.ph = 2; return; }
     c.ph = 1;
     if (!B.Truck.step(c, dt, C.walk)) return;
-    if (c.leg === 0) { var o = c.store && W.byId[c.store]; if (o) restock(o); else { var t = trade(true); if (B.notify) B.notify('Bagsakan with the supplier truck.' + (t || ' Nothing to sell, nobody could buy.'), { x: c.x, y: c.y }, t ? 'good' : 'info', 9); } c.box = 0; c.wait = C.wait; c.leg = 1; B.Truck.route(c, c.hx, c.hy); return; }
+    if (c.leg === 0) { var o = c.store && W.byId[c.store]; if (o) restock(o); else { var t = trade(true); if (B.notify) B.notify('Bagsakan with the supplier truck.' + (t || ' Nothing to sell, nobody could buy.'), { x: c.x, y: c.y }, t ? 'good' : 'info', 9); } c.box = 0; c.wait = C.stayH / 24 * cfg.daySec; c.leg = 1; B.Truck.route(c, c.hx, c.hy); return; }
     return 'done';
   }
   S.tickTruck = function (dt) {
