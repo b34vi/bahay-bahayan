@@ -247,7 +247,7 @@
     var t = TABS.filter(function (q) { return q[0] === tab; })[0];
     if (!t[1] || t[1] === 'EARTH') {
       (t[1] ? EARTH : STRUCT).forEach(function (st) {
-        var c = mk('button', 'card tb', '<div class="th"><span class="ic">' + ICON[st[0]] + '</span></div><b>' + T(st[0]) + '</b><i>' + st[1] + '</i>', strip);
+        var c = mk('button', 'card tb', '<div class="th"><span class="ic">' + ICON[st[0]] + '</span></div><b>' + T(st[0]) + '</b><i class="hk">' + st[1] + '</i>', strip);
         c.onclick = function () { used(st[0], c); setTool(st[0]); }; cards[st[0]] = c; newTag(c, st[0]);
       });
     }
@@ -264,7 +264,7 @@
         c.title = d0.name; c.onclick = function () { used('obj:' + k, c); setTool('obj', k); }; cards['obj:' + k] = c; newTag(c, 'obj:' + k);
       });
     }
-    info = mk('div', 'dinfo', null, d); mk('span', null, '', info); mk('span', null, T('rotate'), info);
+    info = mk('div', 'dinfo', null, d); mk('span', null, '', info); mk('span', 'hk', T('rotate'), info);
     refs.binfo = info.firstChild;
     markTool();
   }
@@ -300,7 +300,7 @@
     d.innerHTML = ''; d.style.width = 'min(640px,96vw)';                // 7 order cards
     strip = mk('div', 'strip', null, d);
     [['chop', 'C', '⛏'], ['plant', '', '❦'], ['reap', '', '⌒'], ['demolish', 'X', '✕'], ['move', 'M', '⇄'], ['linis', '', '✦'], ['cancel', '', '⌫']].forEach(function (o) {
-      var c = mk('button', 'card tb', '<div class="th"><span class="ic">' + o[2] + '</span></div><b>' + T(o[0] === 'chop' ? 'gather' : o[0]) + '</b><i>' + o[1] + '</i>', strip);
+      var c = mk('button', 'card tb', '<div class="th"><span class="ic">' + o[2] + '</span></div><b>' + T(o[0] === 'chop' ? 'gather' : o[0]) + '</b><i class="hk">' + o[1] + '</i>', strip);
       c.onclick = function () { used(o[0], c); if (o[0] === 'move') startMove(); else setTool(o[0]); }; cards[o[0]] = c; newTag(c, o[0]);
     });
     var info = mk('div', 'dinfo', null, d); mk('span', null, '', info);
