@@ -119,6 +119,7 @@
     ['hygiene', ['poso', 'balon', 'balde', 'inodoro', 'kubeta', 'labahan', 'drum', 'tapayan', 'basurahan', 'sigaan']]];
   var TOOLKEY = { q: 'select', e: 'wall', z: 'room', f: 'floor', g: 'door', t: 'window', c: 'chop', x: 'demolish', k: 'dig', j: 'canal', u: 'fillt', y: 'bridge', l: 'stones' };
   var BUILDT = { room: 1, wall: 1, floor: 1, door: 1, window: 1, obj: 1, bridge: 1, stones: 1, dig: 1, canal: 1, fillt: 1, till: 1, bed: 1 }, ORDERT = { plant: 1, reap: 1, linis: 1, chop: 1, demolish: 1, move: 1, cancel: 1 };
+  var PIC = { room: 0, wall: 1, floor: 2, door: 3, window: 4, bridge: 5, stones: 6, dig: 7, canal: 8, fillt: 9, till: 10, bed: 11 };   // art/icons.png (tools/card_icons.py), 24 px cells
   var ICON = { room: '▣', wall: '▬', floor: '▦', door: '▯', window: '▤', bridge: '═', stones: '∘', dig: '▾', canal: '≈', fillt: '▣', till: '▥', bed: '▤' };
   var modeBtns = {}, cards = {}, tab = 'structure', mode = 'select';
   var FIMG = new Image(), YIMG = new Image(), VIMG = new Image(), HIMG = new Image();
@@ -247,7 +248,7 @@
     var t = TABS.filter(function (q) { return q[0] === tab; })[0];
     if (!t[1] || t[1] === 'EARTH') {
       (t[1] ? EARTH : STRUCT).forEach(function (st) {
-        var c = mk('button', 'card tb', '<div class="th"><span class="ic">' + ICON[st[0]] + '</span></div><b>' + T(st[0]) + '</b><i class="hk">' + st[1] + '</i>', strip);
+        var c = mk('button', 'card tb', '<div class="th">' + (PIC[st[0]] != null ? '<span class="pic24" style="background-position:-' + PIC[st[0]] * 48 + 'px 0"></span>' : '<span class="ic">' + ICON[st[0]] + '</span>') + '</div><b>' + T(st[0]) + '</b><i class="hk">' + st[1] + '</i>', strip);
         c.onclick = function () { used(st[0], c); setTool(st[0]); }; cards[st[0]] = c; newTag(c, st[0]);
       });
     }
