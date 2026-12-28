@@ -646,6 +646,14 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5 / zoom; ctx.setLineDash([6 / zoom, 4 / zoom]);
       ctx.strokeRect(ax, ay, aw, ah); ctx.setLineDash([]);
     }
+    // Find mode: every source of the chosen material on screen glows (list refreshed 4x a second)
+    if (S.find && B.findList) {
+      var fnow = performance.now();
+      if (!S.findC || S.findC.k !== S.find || fnow - S.findC.t > 250) S.findC = { k: S.find, t: fnow, l: B.findList(S.find, true) };
+      var pul = 0.55 + 0.35 * Math.sin(fnow / 260), fb, fj;
+      ctx.lineWidth = 3 / zoom; ctx.strokeStyle = 'rgba(255,214,90,' + pul + ')'; ctx.fillStyle = 'rgba(255,214,90,' + pul * 0.3 + ')';
+      for (fj = 0; fj < S.findC.l.length; fj++) { fb = W.resBox(S.findC.l[fj]); ctx.fillRect(fb[0] * TS, fb[1] * TS, fb[2] * TS, fb[3] * TS); ctx.strokeRect(fb[0] * TS, fb[1] * TS, fb[2] * TS, fb[3] * TS); }
+    }
     PA.grain(ctx, vw, vh, dpr, cam.x, cam.y, zoom);
     // names: constant on-screen size at any zoom
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

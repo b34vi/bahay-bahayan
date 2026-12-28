@@ -3,7 +3,14 @@
   var cv = document.getElementById('c'), ctx = cv.getContext('2d');
   var elClock = document.getElementById('clockt'), elRes = document.getElementById('res'), elInfo = document.getElementById('info'), elMsg = document.getElementById('msg'), elFps = document.getElementById('fps');
   var elMenu = document.getElementById('menu'), T = B.T;
-  function toggleMenu() { elMenu.style.display = elMenu.style.display === 'block' ? 'none' : 'block'; }
+  // notifications stack below the menu while it is open (QA: they used to cover it)
+  function toggleMenu() { elMenu.style.display = elMenu.style.display === 'block' ? 'none' : 'block'; if (elMenu.style.display === 'block' && logOn) { logOn = false; logRender(); document.getElementById('logbtn').classList.remove('on'); } stackUnder(); }
+  function stackUnder() {
+    var st = document.getElementById('stack'); if (!st) return;
+    var open = elMenu.style.display === 'block';     // stack beside the menu, left of it, so nothing is covered
+    st.style.right = open ? (innerWidth - elMenu.getBoundingClientRect().left + 8) + 'px' : '';
+    st.style.width = open ? 'min(420px,' + Math.max(240, elMenu.getBoundingClientRect().left - 24) + 'px)' : '';
+  }
   document.getElementById('menubtn').onclick = toggleMenu;
   var TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
   if (TOUCH) { document.body.classList.add('touch'); cfg.zoomMax = Math.min(cfg.zoomMax, cfg.zoomMaxTouch); }
@@ -57,7 +64,19 @@
   // notify(m, at, kind, sec, quiet, keep): at = {x, y} tile position or a getter returning one.
   // Important cards (problems, or keep) stay until ✕. Passing ones fade by themselves; longer text stays longer.
   var elMore = document.createElement('div'); elMore.id = 'more'; var SHOW = 4;
+  var NLOG = [], logEl = null, logOn = false;
+  function logRender() {
+    if (!logEl) return; logEl.style.display = logOn ? 'block' : 'none'; if (!logOn) return;
+    logEl.innerHTML = '<h4>Notifications</h4>' + (NLOG.length ? NLOG.slice().reverse().map(function (n) { return '<div class="hr"><span>' + n.m + '</span><b>' + n.w + '</b></div>'; }).join('') : '<p class="mu">Nothing yet.</p>');
+  }
+  (function () {
+    var b = document.createElement('button'); b.id = 'logbtn'; b.className = 'box px'; b.setAttribute('aria-label', 'Notification log'); b.textContent = '☰ Log';
+    var mb = document.getElementById('menubtn'); mb.parentNode.insertBefore(b, mb);
+    logEl = document.createElement('div'); logEl.id = 'nlog'; logEl.className = 'box px'; document.body.appendChild(logEl);
+    b.onclick = function () { logOn = !logOn; b.classList.toggle('on', logOn); if (logOn && elMenu.style.display === 'block') toggleMenu(); logRender(); };
+  })();
   B.notify = function (m, at, kind, sec, quiet, keep) {
+    NLOG.push({ m: String(m).replace(/</g, '&lt;'), w: 'Day ' + W.day + ' ' + (function () { var h = (W.time % cfg.daySec) / cfg.daySec * 24, m = Math.floor(h % 1 * 60); return Math.floor(h) + ':' + (m < 10 ? '0' : '') + m; })() }); if (NLOG.length > 120) NLOG.shift(); if (logOn) logRender();
     if (!m) return;
     var k = kind || guessKind(m), dup = TOASTS.filter(function (t) { return t.m === m; })[0];
     var sticky = keep || k === 'warn' && sec === undefined, life = Math.max(sec || 0, at ? 9 : 6, 3 + m.length / 14);
@@ -84,12 +103,12 @@
   }
   function drop(t, inLayout) { var i = TOASTS.indexOf(t); if (i < 0) return; TOASTS.splice(i, 1); t.el.classList.add('out'); setTimeout(function () { t.el.remove(); }, 250); if (!inLayout) layout(); }
   B.unnotify = function (m) { TOASTS.filter(function (t) { return t.m === m; }).forEach(function (t) { drop(t); }); };
-  B.clearNotes = function () { TOASTS.slice().forEach(function (t) { drop(t); }); };
+  B.clearNotes = function () { TOASTS.slice().forEach(function (t) { drop(t); }); NLOG.length = 0; logRender(); };
   function toastTick(dt) { for (var i = TOASTS.length - 1; i >= 0; i--) { var t = TOASTS[i]; if (!t.sticky && (t.t -= dt) < 0) drop(t); } }
 
   // ---- HUD: bottom bar (Select | Build | Orders | People | Barangay) + one drawer per mode
-  var MODES = [['select', 'Q'], ['build', 'B'], ['orders', 'O'], ['people', 'P'], ['barangay', 'I']];
-  var DRAW = { build: document.getElementById('dbuild'), orders: document.getElementById('dorders'), people: document.getElementById('dpeople'), barangay: document.getElementById('dbrgy') };
+  var MODES = [['select', 'Q'], ['build', 'B'], ['orders', 'O'], ['find', ''], ['people', 'P'], ['barangay', 'I']];
+  var DRAW = { build: document.getElementById('dbuild'), orders: document.getElementById('dorders'), people: document.getElementById('dpeople'), barangay: document.getElementById('dbrgy'), find: document.getElementById('dfind') };
   // Build = things villagers construct or reshape; Orders = instructions on what already exists
   var STRUCT = [['room', 'Z'], ['wall', 'E'], ['floor', 'F'], ['door', 'G'], ['window', 'T'], ['bridge', 'Y'], ['stones', 'L']];
   var EARTH = [['dig', 'K'], ['canal', 'J'], ['fillt', 'U'], ['till', ''], ['bed', '']];
@@ -176,21 +195,49 @@
     var k = (placing ? 'p' + S.tool : '') + (one ? 'o' : '') + (any ? 'a' : '') + W.buildMat + mode;
     if (k === actKey) return; actKey = k;
     ACT.innerHTML = '';
-    function btn(label, fn) { var b = mk('button', 'tb', label, ACT); b.onclick = fn; }
+    function btn(label, fn) { var b = mk('button', 'tb', label, ACT); b.onclick = fn; return b; }
     if (placing && S.tool !== 'demolish') btn('⟳ ' + T('rotate').replace(/^R /, ''), function () { S.rot = (S.rot + (S.onWall ? 2 : 1)) & 3; });
-    if (placing && mode === 'build') btn((W.buildMat ? '▥ ' : '▧ ') + T(W.buildMat ? 'block' : 'kubo'), function () { W.buildMat ^= 1; buildDrawer(); actKey = ''; });
+    if (placing && mode === 'build') btn(WMAT[W.buildMat][1] + ' ' + WMAT[W.buildMat][0] + ' ▾', function (e) { matPick(e.currentTarget); actKey = ''; });
     if (!placing && one) btn('✥ Move', startMove);
     if (placing || any || mode !== 'select') btn('✕ ' + (placing ? 'Cancel' : 'Close'), function () { cancel(); actKey = ''; });
     ACT.style.display = ACT.children.length ? 'flex' : 'none';
   }
+  // wall material picker (like emoji skin tones): the Material card opens a row of options. A material you can't
+  // afford yet shows as a locked '?' (no spoiler). Picking one also offers to rebuild selected walls in it.
+  var WMAT = [['Lala', '▧', 'bamboo'], ['Hollow block', '▥', 'stone']], MP = null;
+  function matNeed(m) { var q = B.structs.wall.mat[m] || {}, k; for (k in q) if ((W.stock[k] || 0) < q[k]) return k; return ''; }
+  function matPick(anchor) {
+    if (!MP) { MP = mk('div', 'box px', null, document.body); MP.id = 'mpick'; document.addEventListener('pointerdown', function (e) { if (MP.style.display === 'flex' && !e.target.closest('#mpick') && !e.target.closest('.mtag') && e.target.closest('.card') !== anchor) MP.style.display = 'none'; }); }
+    MP.innerHTML = '';
+    WMAT.forEach(function (m, n) {
+      var lack = matNeed(n), q = B.structs.wall.mat[n], k, need = [];
+      for (k in q) need.push(q[k] + ' ' + k);
+      var b = mk('button', 'tb' + (W.buildMat === n ? ' on' : ''), lack ? '<span class="ic">?</span><b>???</b><small>need more ' + lack + '</small>' : '<span class="ic">' + m[1] + '</span><b>' + m[0] + '</b><small>' + need.join(', ') + ' / tile</small>', MP);
+      if (lack && W.buildMat !== n) b.disabled = true;
+      b.onclick = function () {
+        W.buildMat = n; MP.style.display = 'none'; buildDrawer();
+        var ws = S.sel.w.filter(function (i) { return W.wall[i] === W.WALL && !W.win[i] && !W.objAt[i] && W.mat[i] !== n; });
+        if (ws.length) { W.planG = W.planG % 65535 + 1; ws.forEach(function (i) { W.removeWall(i); W.plan('wall', i % COLS, (i / COLS) | 0); }); S.sel.w = []; B.Select.sync(S); toast(ws.length + ' wall tile' + (ws.length > 1 ? 's' : '') + ' will be rebuilt in ' + m[0]); }
+      };
+    });
+    var r = anchor.getBoundingClientRect();
+    MP.style.display = 'flex'; MP.style.left = Math.max(8, Math.min(innerWidth - MP.offsetWidth - 8, r.left)) + 'px'; MP.style.top = (r.top - MP.offsetHeight - 8) + 'px';
+  }
+  B.matPick = matPick;
   function buildDrawer() {
     var d = DRAW.build, tabs, row, strip, info, list;
     d.innerHTML = ''; cards = {};
-    tabs = mk('div', 'tabs', null, d);
+    var tw = mk('div', 'tabsw', null, d), tl = mk('button', 'arrow tb', '‹', tw);
+    tabs = mk('div', 'tabs', null, tw);
+    var tr = mk('button', 'arrow tb', '›', tw), tcur = null;
+    tl.onclick = function () { tabs.scrollBy({ left: -160, behavior: 'smooth' }); };
+    tr.onclick = function () { tabs.scrollBy({ left: 160, behavior: 'smooth' }); };
     TABS.forEach(function (t) {
       var b = mk('button', 'tb' + (t[0] === tab ? ' cur' : ''), T(t[0]), tabs);
-      b.onclick = function () { tab = t[0]; buildDrawer(); };
+      if (t[0] === tab) tcur = b;
+      b.onclick = function () { var sl = tabs.scrollLeft; tab = t[0]; buildDrawer(); DRAW.build.querySelector('.tabs').scrollLeft = sl; };
     });
+    if (tcur) setTimeout(function () { if (tcur.offsetLeft + tcur.offsetWidth > tabs.scrollLeft + tabs.clientWidth || tcur.offsetLeft < tabs.scrollLeft) tcur.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0);
     row = mk('div', 'stripw', null, d);
     var la = mk('button', 'arrow tb', '‹', row); la.setAttribute('aria-label', 'Scroll left');
     strip = mk('div', 'strip', null, row);
@@ -205,9 +252,9 @@
       });
     }
     if (!t[1]) {
-      var mc = mk('button', 'card tb', '<div class="th"><span class="ic">' + (W.buildMat ? '▥' : '▧') + '</span></div><b>' + T(W.buildMat ? 'block' : 'kubo') + '</b><i>N</i>', strip);
+      var mc = mk('button', 'card tb', '<div class="th"><span class="ic">' + WMAT[W.buildMat][1] + '</span></div><b>' + WMAT[W.buildMat][0] + '</b><i>' + T('material') + '</i><span class="mtag">▾</span>', strip);
       mc.title = T('material');
-      mc.onclick = function () { W.buildMat ^= 1; buildDrawer(); };
+      mc.onclick = function () { matPick(mc); };
     } else if (Array.isArray(t[1])) {
       t[1].forEach(function (k) {
         var d0 = B.objects[k]; if (!d0) return;
@@ -220,6 +267,33 @@
     info = mk('div', 'dinfo', null, d); mk('span', null, '', info); mk('span', null, T('rotate'), info);
     refs.binfo = info.firstChild;
     markTool();
+  }
+  // Find: pick a material, every source of it glows on the map (draw.js), with counts; one tap marks those on screen
+  var FINDS = [['wood', 'Wood', 'wood'], ['bamboo', 'Bamboo', 'bamboo'], ['stone', 'Stone', 'stone'], ['food', 'Fruit', 'food']];
+  function findList(mat, onScreen) {
+    var out = [], j, z = cam.zoom, x0 = cam.x / TS, y0 = cam.y / TS, x1 = (cam.x + vw / z) / TS, y1 = (cam.y + vh / z) / TS, b, kd;
+    for (j = 0; j < W.res.length; j++) {
+      if (W.resGone[j]) continue; kd = W.resKind(j);
+      if (!(kd.give && kd.give[mat])) continue;
+      if (kd.keep && !W.ripe(j)) continue;
+      if (onScreen) { b = W.resBox(j); if (b[0] + b[2] < x0 || b[0] > x1 || b[1] + b[3] < y0 || b[1] > y1) continue; }
+      out.push(j);
+    }
+    return out;
+  }
+  B.findList = findList;
+  function buildFind() {
+    var d = DRAW.find, strip; d.innerHTML = ''; d.style.flexDirection = 'column'; d.style.width = 'min(520px,96vw)';
+    strip = mk('div', 'strip', null, d);
+    FINDS.forEach(function (f) {
+      var n = findList(f[0], false).length, c = mk('button', 'card tb fc' + (S.find === f[0] ? ' sel' : ''), '<div class="th">' + stI(f[2]) + '</div><b>' + f[1] + '</b><small>' + n + ' on map</small>', strip);
+      c.onclick = function () { S.find = S.find === f[0] ? '' : f[0]; buildFind(); };
+    });
+    if (S.find) {
+      var vis = findList(S.find, true), g = mk('button', 'tb fgo', 'Gather the ' + vis.length + ' on screen', d);
+      g.onclick = function () { var n = 0; vis.forEach(function (j) { var t = W.res[j][5][0]; if (!W.desig[t]) { W.chopTile(t % COLS, (t / COLS) | 0); n++; } }); toast(n ? n + ' marked for gathering' : 'Already marked'); buildFind(); };
+      mk('div', 'dinfo', 'Glowing = ' + FINDS.filter(function (f) { return f[0] === S.find; })[0][1].toLowerCase() + '. Pan around to see more.', d);
+    }
   }
   function buildOrders() {
     var d = DRAW.orders, strip;
@@ -307,6 +381,7 @@
     for (var b in modeBtns) modeBtns[b].classList.toggle('on', b === m);
     if (m === 'build') buildDrawer();
     if (m === 'orders') buildOrders();
+    if (m === 'find') buildFind(); else S.find = '';
     if (m === 'people') buildPeople();
     if (m === 'barangay') { DRAW.barangay.style.width = 'min(360px,96vw)'; DRAW.barangay.style.maxHeight = 'calc(100vh - 150px)'; DRAW.barangay.style.overflowY = 'auto'; DRAW.barangay.style.flexDirection = 'column'; refreshBrgy(); }
     if (m === 'select' || m === 'people' || m === 'barangay') { if (S.tool !== 'select') { S.tool = 'select'; S.drag = null; } }
@@ -532,7 +607,7 @@
     else if (k === 'escape') { if (elMenu.style.display === 'block') toggleMenu(); else if (S.drag) S.drag = null; else if (S.tool !== 'select' || mode !== 'select' || S.sel.v.length + S.sel.o.length + S.sel.w.length + S.sel.t.length + (S.sel.a ? S.sel.a.length : 0)) cancel(); else toggleMenu(); }
     else if (k === 'h') toggleMenu();
     else if (k === 'r') S.rot = (S.rot + (S.onWall ? 2 : 1)) & 3;
-    else if (k === 'n') { W.buildMat ^= 1; toast(T('material') + ': ' + T(W.buildMat ? 'block' : 'kubo')); if (mode === 'build') buildDrawer(); }
+    else if (k === 'n') { W.buildMat = (W.buildMat + 1) % WMAT.length; toast(T('material') + ': ' + WMAT[W.buildMat][0]); if (mode === 'build') buildDrawer(); }
     else if (k === 'b') setMode(mode === 'build' ? 'select' : 'build');
     else if (k === 'p') setMode(mode === 'people' ? 'select' : 'people');
     else if (k === 'i') setMode(mode === 'barangay' ? 'select' : 'barangay');

@@ -23,7 +23,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 kbd{font:10px inherit;color:var(--muted);margin-left:5px}
 .on kbd{color:var(--muted)}
 #top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
-#top>*{pointer-events:auto}#menubtn{margin-left:auto}
+#top>*{pointer-events:auto}#logbtn{margin-left:auto;padding:10px 12px}#logbtn.on{background:rgba(160,112,52,.25)}
 #clock{padding:10px 14px;display:flex;gap:10px;align-items:center}
 #clock b{font-size:15px}#clock small{display:block;font-size:11px;color:var(--muted)}
 #speed{display:flex;gap:3px}
@@ -209,6 +209,12 @@ body.touch #res .chip{padding:8px 6px}body.touch #res .chip:hover::after{display
 body.touch #hpop,body.touch #tut,body.touch .toast{font-size:13px}body.touch #hpop .gd{font-size:12px}
 body.touch #hpop .hr{min-height:36px}body.touch .pq button{width:36px;height:36px}
 body.touch #fps{display:none}body.landing #act{display:none!important}body.touch kbd{display:none}body.hp #tut{display:none}
+.tabsw{display:flex;align-items:center;gap:2px}.tabsw .tabs{flex:1}.tabsw .arrow{flex:none;padding:2px 6px}
+#mpick{position:fixed;z-index:90;display:none;gap:6px;padding:6px}#mpick button{display:flex;flex-direction:column;align-items:center;min-width:72px;padding:6px 8px;font-size:12px}#mpick button.on{background:rgba(160,112,52,.25)}#mpick button[disabled]{opacity:.45;cursor:default}#mpick .ic{font-size:20px}
+.card .mtag{position:absolute;right:3px;bottom:3px;font-size:10px;background:var(--acc);color:#fff;padding:0 3px}.card{position:relative}
+#dfind .fc{display:flex;flex-direction:column;align-items:center;min-width:76px}#dfind .fc b{font-weight:normal}#dfind .fc small{color:var(--muted)}#dfind .fgo{margin-top:6px;padding:8px 12px;background:rgba(160,112,52,.25)}
+#nlog{position:fixed;top:68px;right:16px;z-index:65;display:none;width:min(380px,92vw);max-height:60vh;overflow:auto;padding:8px 10px;font-size:12px}#nlog .hr{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed rgba(0,0,0,.12)}#nlog .hr b{flex:none;font-weight:normal;color:var(--muted)}body.touch #nlog{font-size:13px}
+body.landing #logbtn,body.landing #nlog{display:none!important}
 </style>
 </head>
 <body>
@@ -226,6 +232,7 @@ body.touch #fps{display:none}body.landing #act{display:none!important}body.touch
 <div id="dorders" class="drawer box px"></div>
 <div id="dpeople" class="drawer box px"></div>
 <div id="dbrgy" class="drawer box px"></div>
+<div id="dfind" class="drawer box px"></div>
 <div id="bar" class="box px"></div>
 <script src="js/data/config.js"></script>
 <script src="js/data/defs.js"></script>
