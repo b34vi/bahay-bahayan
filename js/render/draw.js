@@ -42,6 +42,17 @@
   function indoors(v) { var r = W.roomAt(Math.floor(v.x), Math.floor(v.y)); return !!(r && r.indoor); }
   function row(v) { return (VSP[v.name] || [-1])[0]; }
   function hour() { return B.Day.hour(); }
+  // sun-following ground shadows for people and objects (cfg.shadow is set from the sky each frame)
+  var SHD = cfg.shadow;
+  function sunA() { return Math.min(1, SHD.a / 0.32); }
+  function personShadow(ctx, vx, foot, k, small) {
+    var a = sunA(), r = (small ? 4 : 5) * k; if (a <= 0.02) a = 0.35;              // night: a faint contact shadow only
+    var len = Math.min(1.6, Math.hypot(SHD.x, SHD.y) / 40), dx = SHD.x / 56 * 4 * k, ang = Math.atan2(SHD.y * 0.35, SHD.x);
+    ctx.globalAlpha = a; ctx.fillStyle = cfg.paint.shadow;
+    ctx.beginPath(); ctx.ellipse(vx + (SHD.a > 0.02 ? dx : 0), foot, r * (SHD.a > 0.02 ? Math.max(1, len) : 1), 1.5 * k, SHD.a > 0.02 ? ang * 0.25 : 0, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  B.personShadow = personShadow;
   function chatMate(v) {                                         // another adult standing around within reach: tsismis
     var l = B.Villagers.list, i, u;
     if (B.Villagers.isKid(v) || v.kind !== 'wander' || v.ph !== 2) return null;
@@ -240,13 +251,14 @@
     animT = anim;
     if (FURN[o.type] && FURN[o.type].yard) { B.Yard.obj(ctx, o, anim); return; }
     if (FURN[o.type]) { drawFurniture(ctx, o); return; }
-    var def = ART[o.type], tr = !!(o.rot & 1), sx = o.x * TS, sy = o.y * TS, i, p, cv, n, sh = def.sh, ox = cfg.paint.shX, oy = cfg.paint.shY, g, use = o.use;
-    ctx.fillStyle = cfg.paint.shadow;
+    var def = ART[o.type], tr = !!(o.rot & 1), sx = o.x * TS, sy = o.y * TS, i, p, cv, n, sh = def.sh, ox = Math.max(-14, Math.min(14, SHD.x * 0.62)), oy = Math.max(2, Math.min(12, SHD.y * 0.88)), g, use = o.use;
+    ctx.fillStyle = cfg.paint.shadow; ctx.globalAlpha = Math.max(0.25, sunA());
     for (i = 0; i < sh.length; i++) {
       g = sh[i];
       if (tr) ctx.fillRect(sx + g[1] * TS + ox, sy + g[0] * TS + oy, g[3] * TS, g[2] * TS);
       else ctx.fillRect(sx + g[0] * TS + ox, sy + g[1] * TS + oy, g[2] * TS, g[3] * TS);
     }
+    ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(sx, sy);
     cv = VC.layer(o.type, tr, 0); if (cv) blit(ctx, cv);
     {
@@ -356,8 +368,7 @@
       if (at.type === 'hoop' || at.type === 'karaoke') { view = at.rot & 1 ? 1 : at.rot ? 0 : 2; face = at.rot === 3 ? -1 : 1; if (at.type === 'hoop') jump = Math.max(0, Math.sin(shotPhase(at) * 12.566)) * 4 * k; }
       else if (at.type === 'store' && at.rot) { view = at.rot === 2 ? 2 : 1; face = at.rot === 3 ? 1 : -1; }
     }
-    ctx.fillStyle = cfg.paint.shadow;
-    ctx.beginPath(); ctx.ellipse(vx, foot, (m[1] ? 4 : 5) * k, 1.5 * k, 0, 0, 6.2832); ctx.fill();
+    personShadow(ctx, vx, foot, k, m[1]);
     var hop = v.kind === 'play' && v.ph === 2 ? Math.abs(Math.sin(v.t * 9)) * 5 * k : 0; // shadow stays down
     ctx.save(); ctx.translate(Math.round(vx), Math.round(foot - hop - jump)); ctx.scale(view === 1 ? (at ? face : v.flip) : 1, 1);
     ctx.imageSmoothingEnabled = false;
@@ -387,8 +398,7 @@
     v.ax = vx; v.ay = foot; v.off = !!PK.chair;
     if (PK.water) return drawSwim(ctx, v, m, k, fr, pi);
     if (PK.p === 'play') hopY = Math.abs(Math.sin(v.t * 9)) * 5 * k;
-    ctx.fillStyle = cfg.paint.shadow;
-    ctx.beginPath(); ctx.ellipse(vx, foot, (m[1] ? 4 : 5) * k, 1.5 * k, 0, 0, 6.2832); ctx.fill();
+    personShadow(ctx, vx, foot, k, m[1]);
     ctx.save(); ctx.translate(Math.round(vx), Math.round(foot - hopY)); ctx.scale(PK.view === 1 ? PK.face : 1, 1);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(PI, (pi * 2 + fr) * PO.cw, (m[0] * 3 + PK.view) * PO.ch, PO.cw, PO.ch, -(10 + PO.ox) * k, -(28 + PO.oy) * k, PO.cw * k, PO.ch * k);

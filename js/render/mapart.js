@@ -347,7 +347,7 @@
     if (!layer) buildLayer();
     else if (!building && (layerRev !== W.resRev || sunKey !== key())) startLayer();
     if (building) stepLayer(250);
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = Math.min(1, SH.a / 0.32) * Math.min(1, 0.6 / Math.sqrt(Math.hypot(SH.x, SH.y) / 56)); // long low-sun shadows are softer
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = Math.min(1, SH.a / 0.32) * Math.min(1, Math.pow(56 / Math.max(1, Math.hypot(SH.x, SH.y)), 0.2))   // long late-day shadows stay readable; // long low-sun shadows are softer
     ctx.drawImage(layer, x0 * 16, y0 * 16, (x1 - x0) * 16, (y1 - y0) * 16, x0 * TS, y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS);
     ctx.restore();
   }
