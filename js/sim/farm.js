@@ -247,7 +247,12 @@
     }
     F.gulayan();
     F.scanned = true; F.dirty = true; F.refresh();
-    if (B.notify && W.paddy.some(function (v) { return v; })) setTimeout(function () { B.notify(B.T('f_need')); }, 4000);
+    // warn only when there are real palayan plots (kind 1, not kama beds) and none of them has a water source yet
+    setTimeout(function () {
+      var any = false, fed = false, i;
+      for (i = 0; i < N; i++) if (W.paddy[i] === 1) { any = true; if (F.src[i]) { fed = true; break; } }
+      if (B.notify && any && !fed) B.notify(B.T('f_need'));
+    }, 4000);
   };
 
   // the old yard 'gulayan' object becomes a real kama bed (2x2) with pechay already growing
