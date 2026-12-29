@@ -22,11 +22,11 @@
     { id: 'tubig', t: 'A water source', h: 'Build › Hygiene › Poso or Balon near where they live. The CR and bath only work near water.', ok: function () { return has('poso') || has('balon'); } },
     { id: 'cr', t: 'A CR near the water', h: 'Build › Hygiene › Kubeta beside the poso. No CR = poop outside and people get sick.', ok: function () { return wetHas(['kubeta', 'inodoro']); } },
     { id: 'ligo', t: 'A place to bathe', h: 'Build › Hygiene › Balde + tabo near the water. Low hygiene = bad mood, then sickness.', ok: function () { return wetHas(['balde']); } },
+    { id: 'kama', t: 'Beds for everyone', h: 'Build › Home › Papag, one each. Until then they sleep on the ground.', ok: function () { return count('bed') >= B.Villagers.list.length; } },
     { id: 'gulay', t: 'Plant gulay in kama beds', h: 'Build › Earthworks › Kama near water, then Orders › Tanim › Pechay. Ready in 1.5 days.', ok: function () { return plots(2, false); } },
     { id: 'kahoy', t: 'Gather materials', h: 'Orders › Gather on trees (wood) and kawayan (bamboo). Walls and beds need them.', ok: function () { return marked(['chop', 'cut', 'mine']); } },
     { id: 'sahod', t: 'Earn first wages', h: 'Every finished job (gather, build, farm) pays the worker ₱ from the fund. Families spend it on bigas and gastos.', ok: function () { return B.House.list.some(function (q) { return q.paid; }); } },
     { id: 'bahay', t: 'Build a house', h: 'Build › Structure › Room: drag walls 3x3 or bigger, add a door. Kubo walls use bamboo.', ok: function () { return W.rooms.some(function (r) { return r.indoor; }); } },
-    { id: 'kama', t: 'Beds for everyone', h: 'Build › Home › Papag inside the house. Sleeping on the floor hurts rest.', ok: function () { return count('bed') >= B.Villagers.list.length; } },
     { id: 'palay', t: 'Plant palay', h: 'Build › Earthworks › Palayan touching a river or kanal, then Orders › Tanim › Palay. Ripe in 4 days.', ok: function () { return plots(1, true); } },
     { id: 'benta', t: 'Sell spare food to the truck', h: 'When the supplier truck comes, tap Sell on its notice and pick what to sell. The money goes into the fund.', ok: function () { return B.House.list.some(function (q) { return q.sold; }); } },
     { id: 'rice', t: 'Build the rice stations', h: 'Build › Farm: hampasan, bilaran, lusong. Palay becomes bigas; spare bigas sells to the truck.', ok: function () { return has('hampasan') && has('bilaran') && has('lusong'); } }
@@ -43,11 +43,11 @@
       el.addEventListener('click', function (e) { if (e.target.getAttribute('data-x')) { T.hide = !T.hide; last = ''; render(); } });
     }
     if (!T.on) { el.style.display = 'none'; return; }
-    if (B.cfg.oneFund) T.done.sahod = 1;   // no wages in one-fund sandbox
-    var n = STEPS.filter(function (s) { return T.done[s.id]; }).length, h, shown = 0;
-    if (n === STEPS.length) { el.style.display = 'none'; return; }
-    h = '<div class="th"><b>Getting started ' + n + '/' + STEPS.length + '</b><span data-x="1" class="tx">' + (T.hide ? '▸' : '▾') + '</span></div>';
-    if (!T.hide) STEPS.forEach(function (s) {
+    var steps = STEPS.filter(function (s) { return !(s.id === 'sahod' && B.cfg.oneFund); });   // no wages in one-fund sandbox
+    var n = steps.filter(function (s) { return T.done[s.id]; }).length, h, shown = 0;
+    if (n === steps.length) { el.style.display = 'none'; return; }
+    h = '<div class="th"><b>Getting started ' + n + '/' + steps.length + '</b><span data-x="1" class="tx">' + (T.hide ? '▸' : '▾') + '</span></div>';
+    if (!T.hide) steps.forEach(function (s) {
       var d = T.done[s.id];
       if (!d && shown >= 3) return;
       if (!d) shown++;
@@ -60,7 +60,7 @@
   T.tick = function (dt) {
     acc += dt; if (acc < 0.5) return; acc = 0;
     if (T.on) STEPS.forEach(function (s) {
-      if (!T.done[s.id] && s.ok()) { T.done[s.id] = 1; if (B.notify) B.notify('Done: ' + s.t + '.', null, 'good', 4, true); }
+      if (!(s.id === 'sahod' && B.cfg.oneFund) && !T.done[s.id] && s.ok()) { T.done[s.id] = 1; if (B.notify) B.notify('Done: ' + s.t + '.', null, 'good', 4, true); }
     });
     render();
   };

@@ -146,6 +146,9 @@
       if (hh) { kv(refs.hh, 'Family', hh.name + (cfg.oneFund ? '' : ' · ₱' + Math.floor(hh.money))); kv(refs.hh2, 'Food', B.Cook.servings(v.fam) + ' cooked · bigas ' + (hh.pantry.bigas || 0) + ' · gulay ' + (hh.pantry.gulay || 0)); } else { refs.hh.textContent = ''; refs.hh2.textContent = ''; }
       var ML = { meal: 'Ate well', nokanin: 'Walang kanin', gutom: 'Gutom', family: 'Ate with family', shared: 'Neighbours shared food', ubos: 'Store sold out', walangpera: 'No money to buy', buwis: 'Barangay tax', walangsahod: 'Unpaid public work', relief: 'Got relief bigas', kapos: 'Kapos (short on gastos)', bago: 'New from the barangay' }, mls = [];
       if (v.ml) for (var mk in v.ml) mls.push((v.ml[mk][0] > 0 ? '+' : '') + Math.round(v.ml[mk][0] * 100) + ' ' + (ML[mk] || mk));
+      var WHY = { hunger: 'hungry', rest: 'tired', fun: 'bored', hygiene: 'dirty' };   // why the mood is low: the needs themselves
+      for (var wk in WHY) if (v.n[wk] < B.cfg.critical) mls.push(WHY[wk] + (wk === 'fun' && v.miss ? ' (nothing to do)' : ''));
+      if (v.sick > 0) mls.push('sick');
       kv(refs.mood, B.T('mood'), pct(v.mood) + '%' + (mls.length ? ' · ' + mls.join(', ') : ''));
       var COL = { hunger: '#d9a23a', rest: '#5f93c4', fun: '#c9604e' };
       for (i = 0; i < NK.length; i++) {

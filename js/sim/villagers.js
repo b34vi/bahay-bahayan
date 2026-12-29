@@ -587,26 +587,43 @@
     JOBS.order = o; (d[1] || []).forEach(function (k) { if (JOBS.defs[k]) JOBS.off[k] = 1; });
   };
   JOBS.reset(); B.Jobs = JOBS;
+  // one urgent need: start whatever fixes it. false = nothing here can, so the next need gets its turn
+  function meet(v, k, night, sx, sy) {
+    var b, d;
+    if (k === 'hunger' && !night && !isKid(v) && !(v.sick > 0) && B.Cook.hh() && !B.Cook.servings(v.fam) && startCook(v, sx, sy)) return true;
+    b = providerFor(k, v);
+    if (b) { d = spotFor(b, v, sx, sy); if (d >= 0 && begin(v, 'need', b.id, k, d)) return true; }
+    if (k === 'hunger') return B.Cook.has(v.fam) && begin(v, 'need', 0, 'hunger', sy * COLS + sx);   // L1: no kalan or table yet: eat where they stand
+    if (k === 'cr') { poop(v, sx, sy); return true; }            // no CR with water near: goes outside
+    if (k === 'hygiene' && !night) {                             // no bath with water near: wash at the river
+      d = findBank(v, sx, sy);
+      if (d >= 0 && begin(v, 'ilog', 0, 'hygiene', d)) {
+        if (bankSaid !== W.day && B.notify) { bankSaid = W.day; B.notify(v.name + ' walked to the river to wash: slower, no privacy, never fully clean. A balde or poso nearby is better.'); }
+        return true;
+      }
+    }
+    if (k === 'fun' && !b) {
+      v.miss = 1;
+      if (funSaid !== W.day && B.notify) { funSaid = W.day; B.notify(v.name + ' has nothing to do for fun. Build a duyan or sampayan (Build > Fun).', { x: v.x, y: v.y, v: v.id }, 'warn', 12); }
+    }
+    return false;
+  }
+  var CAND = [], funSaid = -1;
   function decide(v) {
-    var night = isNight(), i, low = 1, lowK = '', b, d, sx = Math.floor(v.x), sy = Math.floor(v.y), tries, tx, ty;
-    v.urg = 0;
+    var night = isNight(), i, j, k, n = 0, b, d, sx = Math.floor(v.x), sy = Math.floor(v.y), tries, tx, ty;
+    v.urg = 0; v.miss = 0;
     if (boxed(sx, sy)) { unstick(v); sx = Math.floor(v.x); sy = Math.floor(v.y); }
     // nothing to eat last time: go work (harvest, cook) for a while instead of standing at an empty kalan
     var empty = v.noFood > W.time && !B.Cook.has(v.fam);
-    for (i = 0; i < NK.length; i++) if (v.n[NK[i]] < low && !(empty && NK[i] === 'hunger')) { low = v.n[NK[i]]; lowK = NK[i]; }
-    if (lowK === 'hunger' && low < cfg.critical && !night && !isKid(v) && !(v.sick > 0) && B.Cook.hh() && !B.Cook.servings(v.fam) && startCook(v, sx, sy)) { v.urg = urgentMask(v); return; }
-    if (lowK && low < cfg.critical && !(lowK === 'rest' && night)) {
-      b = providerFor(lowK, v);
-      if (b) { d = spotFor(b, v, sx, sy); if (d >= 0 && begin(v, 'need', b.id, lowK, d)) return; }
-      if (lowK === 'hunger' && B.Cook.has(v.fam) && begin(v, 'need', 0, 'hunger', sy * COLS + sx)) return;   // L1: no kalan or table yet: eat where they stand
-      if (lowK === 'cr') { poop(v, sx, sy); return; }            // no CR with water near: goes outside
-      if (lowK === 'hygiene' && !night) {                         // no bath with water near: wash at the river
-        d = findBank(v, sx, sy);
-        if (d >= 0 && begin(v, 'ilog', 0, 'hygiene', d)) {
-          if (bankSaid !== W.day && B.notify) { bankSaid = W.day; B.notify(v.name + ' walked to the river to wash: slower, no privacy, never fully clean. A balde or poso nearby is better.'); }
-          return;
-        }
-      }
+    for (i = 0; i < NK.length; i++) {                              // urgent needs, lowest first
+      k = NK[i];
+      if (v.n[k] >= cfg.critical || empty && k === 'hunger') continue;
+      for (j = n++; j > 0 && v.n[CAND[j - 1]] > v.n[k]; j--) CAND[j] = CAND[j - 1];
+      CAND[j] = k;
+    }
+    for (i = 0; i < n; i++) {
+      if (CAND[i] === 'rest' && night) break;                      // sleep comes next anyway
+      if (meet(v, CAND[i], night, sx, sy)) { v.urg = urgentMask(v); return; }
     }
     if (v.after === 'hang' && !night) {                          // washed clothes go on the sampayan
       v.after = ''; b = nearestOf('sampayan', sx, sy, 24, v);

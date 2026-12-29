@@ -66,10 +66,10 @@
   var warnDay = -1;
   K.starving = function () {                                // L7: once a day, say WHY people are starving
     if (warnDay === W.day || !B.notify) return;
-    var v = B.Villagers.list.filter(function (u) { return u.n.hunger < 0.12 && !K.has(u.fam); })[0]; if (!v) return;
+    var v = B.Villagers.list.filter(function (u) { return u.n.hunger < cfg.critical && (!K.servings(u.fam) && K.best(u.fam) && !K.stations().length || u.n.hunger < 0.12 && !K.has(u.fam)); })[0]; if (!v) return;
     warnDay = W.day;
     var canCook = !!K.best(v.fam), st = K.stations().length;
-    B.notify(v.name + ' is starving. ' + (canCook && !st ? 'There is bigas or gulay but no kalan to cook it on: build a Kalan (Build > Home).' : canCook ? 'There is food to cook: put Cooking higher in Work priority (Barangay, I).' : 'Nothing left to eat: Gather fruit trees, harvest plots, or buy bigas.'), { x: v.x, y: v.y, v: v.id }, 'warn', 12);
+    B.notify(v.name + (v.n.hunger < 0.12 ? ' is starving. ' : ' is hungry. ') + (canCook && !st ? 'No kalan, so the food here cannot be cooked: build one (Build > Home).' : canCook ? 'There is food to cook: put Cooking higher in Work priority (Barangay, I).' : 'Nothing left to eat: Gather fruit trees, harvest plots, or buy bigas.'), { x: v.x, y: v.y, v: v.id }, 'warn', 12);
   };
   K.tick = function () {                                     // spoilage: leftovers past their time go bad (or get shared first)
     var now = W.time, left = []; K.starving();
